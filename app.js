@@ -568,8 +568,8 @@ document.body.insertAdjacentHTML('beforeend',`<dialog id="dT"><form id="fT" nova
 <p class="sub">Οι όροι είναι γενικό πρότυπο. Καλό είναι να τους δει μία φορά ο δικηγόρος σου. Τα στοιχεία αποθηκεύονται και μπαίνουν σε κάθε ενοικιαστήριο.</p>
 </details>
 <iframe id="tPrev" title="Προεπισκόπηση ενοικιαστηρίου" style="width:100%;height:58vh;border:1px solid var(--line);border-radius:12px;background:#fff"></iframe>
-<p class="msg" id="tMsg"></p>
-<div class="foot"><span></span><button type="button" class="ghost" data-close>Κλείσιμο</button><button type="button" class="ghost" id="tDl">Κατέβασμα</button><button type="button" class="pri" id="tPrint">Εκτύπωση</button></div>
+<p class="sub" style="margin-top:6px">Για PDF: πάτα «Εκτύπωση ή PDF» και στον εκτυπωτή διάλεξε «Αποθήκευση ως PDF». Στο iPhone, στην οθόνη εκτύπωσης πάτα το κουμπί κοινοποίησης και μετά «Αποθήκευση στα Αρχεία».</p><p class="msg" id="tMsg"></p>
+<div class="foot"><span></span><button type="button" class="ghost" data-close>Κλείσιμο</button><button type="button" class="ghost" id="tDl">Κατέβασμα</button><button type="button" class="pri" id="tPrint">Εκτύπωση ή PDF</button></div>
 </form></dialog>`);
 const TF={tName:'name',tAfm:'afm',tDoy:'doy',tPhone:'phone',tAddr:'addr',tTerms:'terms'};
 let TR=null,tT=null;
@@ -582,8 +582,14 @@ function openContract(r){TR=r;const b=BIZ();$('tMsg').textContent='';
 Object.keys(TF).forEach(id=>$(id).addEventListener('input',()=>{clearTimeout(tT);tT=setTimeout(tDraw,300)}));
 $('dT').addEventListener('close',()=>{if(TR)tKeep();TR=null});
 const tFile=()=>{const c=carOf(TR.carId)||{};return 'Enoikiastirio_'+fname(c.plate)+'_'+TR.start+'.html'};
-$('tPrint').onclick=()=>{if(!TR)return;tKeep();const m=$('tMsg');m.textContent='';
-  try{const w=$('tPrev').contentWindow;w.focus();w.print()}catch(e){m.textContent='Η εκτύπωση δεν άνοιξε εδώ. Πάτα «Κατέβασμα», άνοιξε το αρχείο και τύπωσέ το από εκεί.'}};
+function printDoc(html){let pa=document.getElementById('printArea');
+  if(!pa){pa=document.createElement('div');pa.id='printArea';document.body.appendChild(pa);pa.attachShadow({mode:'open'});
+    const st=document.createElement('style');st.textContent='#printArea{display:none}@media print{body>*:not(#printArea){display:none!important}#printArea{display:block!important}@page{size:A4;margin:9mm 10mm}html,body{background:#fff!important;margin:0!important;padding:0!important}}';document.head.appendChild(st)}
+  const css=html.match(/<style>([\s\S]*?)<\/style>/)[1].replace(/@page\{[^}]*\}/,'').replace(/\bbody\{/g,':host{');
+  pa.shadowRoot.innerHTML='<style>'+css+'</style>'+html.match(/<body>([\s\S]*)<\/body>/)[1];
+  window.print()}
+$('tPrint').onclick=()=>{if(!TR)return;tKeep();const m=$('tMsg');m.style.color='';m.textContent='';
+  try{printDoc(contractHTML(TR,tBiz()))}catch(e){m.textContent='Η εκτύπωση δεν άνοιξε εδώ. Πάτα «Κατέβασμα», άνοιξε το αρχείο και τύπωσέ το από εκεί.'}};
 $('tDl').onclick=async()=>{if(!TR)return;tKeep();const m=$('tMsg');m.style.color='';
   try{await saveFile(tFile(),contractHTML(TR,tBiz()),'text/html;charset=utf-8');m.style.color='var(--blue)';m.textContent='Κατέβηκε. Άνοιξέ το και τύπωσέ το ή στείλ’ το ως PDF.'}
   catch(e){if(!e||e.code!=='declined')m.textContent='Δεν κατέβηκε το αρχείο. Δοκίμασε ξανά.'}};
