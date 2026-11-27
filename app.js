@@ -90,7 +90,7 @@ function renderCal(){
     .map(k=>`<div class="kpi ${k[0]}"><b>${k[1]}</b><span>${k[2]}</span></div>`).join('');
   document.querySelectorAll('.seg button').forEach(b=>b.classList.toggle('on',b.dataset.mode===mode));
   $('mgSec').hidden=mode!=='grid';$('tlSec').hidden=mode!=='cars';$('yrSec').hidden=!yrm;document.querySelector('#vCal .cols').hidden=yrm;
-  if(mode==='grid')renderGrid(live);else if(yrm)renderYear(live);
+  if(mode==='grid'){$('mTitle').innerHTML='<b>'+MN[M]+' '+Y+'</b><span>'+(Y===new Date().getFullYear()&&M===new Date().getMonth()?'Τρέχων μήνας':'')+'</span><button class="ghost sm" data-mode="year">Όλος ο χρόνος</button>';renderGrid(live)}else if(yrm)renderYear(live);
   const tl=$('tl');tl.style.setProperty('--n',n);
   if(mode!=='cars'){}
   else if(!cars.length){tl.innerHTML=`<div class="empty">Δεν έχεις προσθέσει ακόμα αυτοκίνητα.<br><button class="pri" id="firstCar">Πρόσθεσε το πρώτο αυτοκίνητο</button></div>`;$('firstCar').onclick=()=>openCar(null)}
@@ -134,7 +134,7 @@ function renderYear(live){
   $('yrSec').innerHTML=out;
 }
 {const yb=document.createElement('button');yb.dataset.mode='year';yb.textContent='Όλος ο χρόνος';document.querySelector('.cal .seg').appendChild(yb);
- const yd=document.createElement('div');yd.id='yrSec';yd.hidden=true;$('mgSec').after(yd);}
+ const yd=document.createElement('div');yd.id='yrSec';yd.hidden=true;$('mgSec').after(yd);const mt=document.createElement('div');mt.id='mTitle';mt.className='mtitle';$('mgSec').prepend(mt);}
 const PAL=['#2347d6','#b03a7a','#0d7a6e','#b4580f','#5b45c2','#1b6f96','#8a4f2a','#9a2f2f'];
 const carColor=id=>{const i=sortedCars().findIndex(c=>c.id===id);return PAL[(i<0?0:i)%PAL.length]};
 function renderGrid(live){
