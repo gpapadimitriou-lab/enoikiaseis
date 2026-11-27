@@ -47,8 +47,8 @@ const unpaidOf=list=>list.reduce((s,r)=>s+pays(r).filter(p=>!p.paid&&p.date&&p.d
 function render(){
   renderAlerts();
   document.querySelectorAll('.tabs a,.bnav a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+view));
-  $('vCal').hidden=$('calhead').hidden=view!=='imerologio';$('vCars').hidden=view!=='autokinita';$('vCust').hidden=view!=='pelates';
-  if(view==='imerologio')renderCal();else if(view==='autokinita')renderCars();else renderCust();
+  $('vCal').hidden=$('calhead').hidden=view!=='imerologio';$('vCars').hidden=view!=='autokinita';$('vCust').hidden=view!=='pelates';$('vProfit').hidden=view!=='kerdi';
+  if(view==='imerologio')renderCal();else if(view==='autokinita')renderCars();else if(view==='kerdi')renderProfit();else renderCust();
 }
 
 function renderAlerts(){
@@ -191,6 +191,54 @@ function whoHad(){
     return `<div class="wcard"><b style="font:700 20px Commissioner,sans-serif">${esc(cname(r))}</b><dl>${rows.map(v=>`<dt>${v[0]}</dt><dd>${esc(v[1])}</dd>`).join('')}</dl>${warn?`<p class="sub red">${esc(warn)}</p>`:''}<div class="row">${r.customerId?`<button class="pri sm" data-k="${esc(r.customerId)}">Καρτέλα πελάτη</button>`:''}<button class="ghost sm" data-r="${esc(r.id)}">Ενοικίαση</button></div></div>`}).join('');
 }
 ['wCar','wDate','wTime'].forEach(id=>$(id).addEventListener('input',whoHad));
+let per='year';
+function renderProfit(){
+  const y=new Date().getFullYear();
+  const P={year:[y+'-01-01',y+'-12-31','φέτος'],last:[(y-1)+'-01-01',(y-1)+'-12-31','πέρσι'],'12m':[iso(new Date(Date.now()-365*864e5)),today,'τους τελευταίους 12 μήνες'],all:['0000-01-01','9999-12-31','από την αρχή']};
+  const [a,b,label]=P[per]||P.year;
+  document.querySelectorAll('#pPer button').forEach(x=>x.classList.toggle('on',x.dataset.per===per));
+  const cars=sortedCars();
+  if(!cars.length){$('pKpis').innerHTML='';$('pList').innerHTML='<p class="none">Δεν έχεις προσθέσει ακόμα αυτοκίνητα.</p>';return}
+  const rows=cars.map(c=>{let inc=0,pend=0,exp=0,days=0;const by={};
+    S.rentals.filter(r=>r.carId===c.id).forEach(r=>{
+      pays(r).forEach(p=>{if(!p.date||p.date<a||p.date>b)return;if(p.paid)inc+=+p.amount||0;else pend+=+p.amount||0});
+      const s=r.start>a?r.start:a,e0=r.returned?r.returned.date:r.end,e=e0<b?e0:b;if(s<=e)days+=chargeDays(s,e)});
+    S.logs.filter(l=>l.carId===c.id&&l.date>=a&&l.date<=b&&+l.cost).forEach(l=>{exp+=+l.cost;by[l.type]=(by[l.type]||0)+(+l.cost)});
+    return {c,inc,pend,exp,profit:inc-exp,days,by}});
+  rows.sort((x,z)=>z.profit-x.profit);
+  const T=rows.reduce((t,r)=>({inc:t.inc+r.inc,pend:t.pend+r.pend,exp:t.exp+r.exp,days:t.days+r.days}),{inc:0,pend:0,exp:0,days:0});
+  const lose=rows.filter(r=>r.profit<0).length,net=T.inc-T.exp;
+  $('pKpis').innerHTML=[['blue',money(T.inc),'Έσοδα '+label],['',money(T.exp),'Έξοδα '+label],[net<0?'red':'blue',money(net),'Καθαρό κέρδος'],[lose?'red':'',lose+' από '+rows.length,'Αυτοκίνητα που χάνουν']]
+    .map(k=>`<div class="kpi ${k[0]}"><b>${k[1]}</b><span>${k[2]}</span></div>`).join('');
+  const max=Math.max(1,...rows.map(r=>Math.abs(r.profit)));
+  const verdict=r=>r.profit>0?'<span class="badge win">Βγάζει χρήματα</span>':r.profit<0?'<span class="badge lose">Χάνει χρήματα</span>':(r.inc||r.exp)?'<span class="badge zero">Ισοφαρίζει</span>':'<span class="badge zero">Χωρίς κίνηση</span>';
+  const brk=r=>Object.entries(r.by).sort((x,z)=>z[1]-x[1]).map(([k,v])=>(LT[k]||'Άλλο')+' '+money(v)).join(', ');
+  $('pList').innerHTML=rows.map(r=>`<button class="pr" data-gocar="${esc(r.c.id)}">
+      <span class="pc">${plateHTML(r.c)}<small>${esc(r.c.model||'')}${r.days?(r.c.model?', ':'')+r.days+(r.days===1?' ημέρα':' ημέρες')+' νοικιασμένο':''}</small></span>
+      <span class="num"><small>Έσοδα</small>${money(r.inc)}</span>
+      <span class="num"><small>Εκκρεμούν</small>${r.pend?money(r.pend):'0 €'}</span>
+      <span class="num"><small>Έξοδα</small>${money(r.exp)}</span>
+      <span class="num"><small>Κέρδος</small><span class="big ${r.profit<0?'neg':'pos'}">${money(r.profit)}</span></span>
+      <span class="verdict">${verdict(r)}<span class="pbar"><i class="${r.profit<0?'neg':''}" style="width:${Math.round(Math.abs(r.profit)/max*100)}%"></i></span><small>${r.inc>0?'Περιθώριο '+Math.round(r.profit/r.inc*100)+'%':''}${r.inc>0&&r.exp?'. ':''}${r.exp?'Έξοδα: '+esc(brk(r)):''}</small></span>
+    </button>`).join('')+
+    `<div class="pr tot"><span class="pc"><b>Σύνολο</b><small>${T.days} ημέρες ενοικίασης</small></span><span class="num"><small>Έσοδα</small>${money(T.inc)}</span><span class="num"><small>Εκκρεμούν</small>${money(T.pend)}</span><span class="num"><small>Έξοδα</small>${money(T.exp)}</span><span class="num"><small>Κέρδος</small><span class="big ${net<0?'neg':'pos'}">${money(net)}</span></span><span class="verdict">${T.pend?`<small>Αν πληρωθούν και τα ${money(T.pend)} που εκκρεμούν, το κέρδος γίνεται ${money(net+T.pend)}.</small>`:''}</span></div>`;
+}
+async function saveICS(txt){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'text/calendar;charset=utf-8'}));a.download='lixeis-kteo-asfaleies.ics';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
+const icsEsc=s=>String(s).replace(/[\;,]/g,m=>'\\'+m).replace(/\n/g,'\\n');
+function icsAll(){const ev=[];
+  sortedCars().forEach(c=>{
+    if(c.kteoNext)ev.push({uid:c.id+'-kteo@enoikiaseis',d:c.kteoNext,t:'ΚΤΕΟ '+c.plate+' λήγει'});
+    if(c.insExp)ev.push({uid:c.id+'-ins@enoikiaseis',d:c.insExp,t:'Ασφάλεια '+c.plate+' λήγει'});
+    files(c).forEach(f=>{if(f.exp&&!['ΚΤΕΟ','Ασφάλεια'].includes(f.kind))ev.push({uid:c.id+'-'+String(f.id).replace(/\W/g,'').slice(-20)+'@enoikiaseis',d:f.exp,t:f.kind+' '+c.plate+' λήγει'})})});
+  if(!ev.length)return '';
+  const st=new Date().toISOString().replace(/[-:]/g,'').slice(0,15)+'Z';
+  const al=(p,t)=>'BEGIN:VALARM\r\nTRIGGER:'+p+'\r\nACTION:DISPLAY\r\nDESCRIPTION:'+icsEsc(t)+'\r\nEND:VALARM\r\n';
+  return 'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Enoikiaseis//EL\r\nCALSCALE:GREGORIAN\r\nMETHOD:PUBLISH\r\n'+ev.map(e=>{const n=pd(e.d);n.setDate(n.getDate()+1);
+    return 'BEGIN:VEVENT\r\nUID:'+e.uid+'\r\nDTSTAMP:'+st+'\r\nDTSTART;VALUE=DATE:'+e.d.replace(/-/g,'')+'\r\nDTEND;VALUE=DATE:'+iso(n).replace(/-/g,'')+'\r\nSUMMARY:'+icsEsc(e.t)+'\r\nDESCRIPTION:'+icsEsc('Ανανέωσέ το πριν λήξει.')+'\r\nTRANSP:TRANSPARENT\r\n'+al('-P29DT15H',e.t+' σε 1 μήνα')+al('-P6DT15H',e.t+' σε 1 εβδομάδα')+'END:VEVENT\r\n'}).join('')+'END:VCALENDAR\r\n'}
+$('calExp').onclick=async()=>{const txt=icsAll(),m=$('calMsg');m.style.color='';
+  if(!txt){m.textContent='Δεν έχεις βάλει ακόμα ημερομηνίες ΚΤΕΟ ή ασφάλειας. Άνοιξε «Στοιχεία αυτοκινήτου» σε κάθε αυτοκίνητο και συμπλήρωσέ τες.';return}
+  try{await saveICS(txt);m.style.color='var(--blue)';m.textContent='Άνοιξε το αρχείο που κατέβηκε και πάτα «Προσθήκη όλων» στο ημερολόγιο. Κάθε φορά που αλλάζεις ημερομηνία ΚΤΕΟ ή ασφάλειας, πάτα ξανά το κουμπί.'}
+  catch(e){m.textContent='Δεν κατέβηκε το αρχείο. Δοκίμασε ξανά.'}};
 function renderCust(){
   const q=$('q').value.trim().toLowerCase();
   const list=[...S.customers].filter(c=>!q||[c.name,c.phone,c.idNo,c.afm,c.email,c.license].some(v=>String(v||'').toLowerCase().includes(q))).sort((a,b)=>String(a.name).localeCompare(String(b.name),'el'));
@@ -211,6 +259,8 @@ document.addEventListener('click',e=>{
   if(t=g('[data-car]')){selCar=t.dataset.car;renderCars();$('carDet').scrollIntoView({behavior:'smooth',block:'start'});return}
   if(t=g('[data-newlog]')){openLog(null,t.dataset.newlog);return}
   if(t=g('[data-editcar]')){openCar(carOf(t.dataset.editcar));return}
+  if(t=g('[data-gocar]')){selCar=t.dataset.gocar;location.hash='#autokinita';return}
+  if(t=g('[data-per]')){per=t.dataset.per;renderProfit();return}
   if(t=g('[data-day]')){if(matchMedia('(max-width:700px)').matches){selDay=t.dataset.day;renderGrid(S.rentals.filter(r=>carOf(r.carId)))}else openRental(null,t.dataset.day);return}
   if(t=g('[data-newday]')){openRental(null,t.dataset.newday);return}
   if(t=g('[data-mode]')){mode=t.dataset.mode;try{localStorage.setItem('cr-mode',mode)}catch(e){}render();return}
@@ -422,7 +472,7 @@ $('prev').onclick=()=>{M--;if(M<0){M=11;Y--}render()};
 $('next').onclick=()=>{M++;if(M>11){M=0;Y++}render()};
 $('today').onclick=()=>{Y=new Date().getFullYear();M=new Date().getMonth();render()};
 document.addEventListener('keydown',e=>{if(view!=='imerologio'||document.querySelector('dialog[open]')||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;if(e.key==='ArrowLeft')$('prev').click();if(e.key==='ArrowRight')$('next').click()});
-function route(){const h=location.hash.slice(1);view=['imerologio','autokinita','pelates'].includes(h)?h:'imerologio';render()}
+function route(){const h=location.hash.slice(1);view=['imerologio','autokinita','pelates','kerdi'].includes(h)?h:'imerologio';render()}
 window.addEventListener('hashchange',route);
 
 /* ---------- start ---------- */
