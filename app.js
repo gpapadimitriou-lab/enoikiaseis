@@ -517,12 +517,23 @@ const DEF_TERMS=`1. Ο μισθωτής παραλαμβάνει το όχημα
 7. Η καθυστέρηση επιστροφής χρεώνεται με το ημερήσιο μίσθωμα για κάθε ημέρα καθυστέρησης.
 8. Για κάθε διαφορά αρμόδια είναι τα δικαστήρια της έδρας του εκμισθωτή.`;
 
+const carSVG=()=>`<svg viewBox="0 0 320 170" xmlns="http://www.w3.org/2000/svg" font-family="Arial,sans-serif" font-size="9" fill="none" stroke="#222" stroke-width="1.5" stroke-linejoin="round">
+<g fill="#fff"><rect x="62" y="22" width="40" height="13" rx="4"/><rect x="218" y="22" width="40" height="13" rx="4"/><rect x="62" y="135" width="40" height="13" rx="4"/><rect x="218" y="135" width="40" height="13" rx="4"/></g>
+<path fill="#fff" d="M48 30C30 30 22 50 22 85C22 120 30 140 48 140L250 140C280 140 298 120 300 85C298 50 280 30 250 30Z"/>
+<path d="M72 44L58 40Q50 85 58 130L72 126Q67 85 72 44Z"/><rect x="76" y="44" width="122" height="82" rx="10"/>
+<path d="M202 42L228 37Q237 85 228 133L202 128Q209 85 202 42Z"/>
+<path d="M232 36Q278 40 290 62M232 134Q278 130 290 108M234 50Q250 85 234 120" stroke-width="1"/>
+<path d="M140 30V44M140 126V140M76 30V44M76 126V140M202 30V42M202 128V140" stroke-width="1"/>
+<ellipse cx="206" cy="25" rx="8" ry="4" fill="#fff"/><ellipse cx="206" cy="145" rx="8" ry="4" fill="#fff"/>
+<path d="M286 44L294 56M286 126L294 114M28 48L24 60M28 122L24 110" stroke-width="2.5"/>
+<g fill="#555" stroke="none" text-anchor="middle"><text x="160" y="12">ΑΡΙΣΤΕΡΗ ΠΛΕΥΡΑ</text><text x="160" y="166">ΔΕΞΙΑ ΠΛΕΥΡΑ</text><text x="312" y="88" transform="rotate(90 312 85)">ΕΜΠΡΟΣ</text><text x="9" y="88" transform="rotate(-90 9 85)">ΠΙΣΩ</text></g>
+</svg>`;
 function contractHTML(r,b){const c=carOf(r.carId)||{},k=(r.customerId&&custOf(r.customerId))||{name:r.customer||''},h=r.handover||{};
   const d=chargeDays(r.start,r.end),ps=pays(r),tot=ps.reduce((s,p)=>s+(+p.amount||0),0);
   const row=(l,v)=>`<tr><th>${esc(l)}</th><td>${v!==''&&v!=null?esc(v):'<span class="bl"></span>'}</td></tr>`;
   const no=String(r.id||'').slice(-6).toUpperCase();
   return `<!DOCTYPE html><html lang="el"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ενοικιαστήριο ${esc(c.plate||'')} ${esc(k.name||'')}</title><style>
-@page{size:A4;margin:14mm}*{box-sizing:border-box}body{font:10.5pt/1.45 Arial,Helvetica,sans-serif;color:#111;margin:0;padding:14px;background:#fff}
+@page{size:A4;margin:11mm}*{box-sizing:border-box}body{font:10.5pt/1.45 Arial,Helvetica,sans-serif;color:#111;margin:0;padding:14px;background:#fff}
 h1{font-size:16pt;margin:0;text-align:center}p.s{text-align:center;margin:2px 0 12px;color:#444}
 .g{display:grid;grid-template-columns:1fr 1fr;gap:10px}@media (max-width:560px){.g{grid-template-columns:1fr}}
 section{border:1px solid #999;border-radius:6px;padding:7px 10px;margin-bottom:10px;break-inside:avoid}h2{font-size:10pt;margin:0 0 5px;letter-spacing:.04em}
@@ -530,7 +541,8 @@ table{width:100%;border-collapse:collapse}th{text-align:left;font-weight:normal;
 .bl{display:inline-block;width:100%;border-bottom:1px solid #aaa;height:1.1em}
 table.p th,table.p td{border-bottom:1px solid #ddd;font-weight:normal;padding:3px 4px;width:auto;color:#111}table.p th{color:#555}
 .terms{font-size:9pt;white-space:pre-wrap;margin:0}
-.sig{display:grid;grid-template-columns:1fr 1fr;gap:40px;margin-top:34px;text-align:center}@media print{body{padding:0}section{margin-bottom:8px}.sig{margin-top:26px}}.sig div{border-top:1px solid #111;padding-top:4px}
+.dmg{display:grid;grid-template-columns:1fr 1fr;gap:14px}.dmg figure{margin:0;text-align:center}.dmg svg{width:100%;height:auto;max-height:150px}.dmg figcaption{font-size:9pt;font-weight:bold;margin-top:2px}.dmg small{display:block;font-size:8.5pt;color:#444;margin-top:6px}.leg{font-size:8.5pt;color:#444;margin:6px 0 0}
+.sig{display:grid;grid-template-columns:1fr 1fr;gap:40px;margin-top:34px;text-align:center}@media print{body{padding:0;font-size:9.5pt;line-height:1.3}h1{font-size:14pt}p.s{margin-bottom:8px}section{margin-bottom:6px;padding:5px 9px}th,td{padding:1px 0}.dmg svg{max-height:150px}.sig{margin-top:22px}}.sig div{border-top:1px solid #111;padding-top:4px}
 </style></head><body>
 <h1>Συμφωνητικό μίσθωσης αυτοκινήτου</h1><p class="s">Αριθμός ${esc(no)}, ${esc(fdy(today))}</p>
 <div class="g"><section><h2>ΕΚΜΙΣΘΩΤΗΣ</h2><table>${row('Επωνυμία',b.name)}${row('ΑΦΜ',b.afm)}${row('ΔΟΥ',b.doy)}${row('Διεύθυνση',b.addr)}${row('Τηλέφωνο',b.phone)}</table></section>
@@ -539,6 +551,7 @@ table.p th,table.p td{border-bottom:1px solid #ddd;font-weight:normal;padding:3p
 <section><h2>ΔΙΑΡΚΕΙΑ ΚΑΙ ΠΑΡΑΔΟΣΗ</h2><table>${row('Παραλαβή',fdy(r.start)+(h.time?' '+h.time:''))}${row('Επιστροφή',fdy(r.end))}${row('Ημέρες χρέωσης',String(d))}${row('Χιλιόμετρα παράδοσης',h.km||r.kmOut?(+(h.km||r.kmOut)).toLocaleString('el-GR'):'')}${row('Καύσιμο παράδοσης',h.fuel||r.fuelOut||'')}${row('Υπάρχουσες φθορές',h.damage||(r.handover?'Καμία':''))}</table></section></div>
 <section><h2>ΜΙΣΘΩΜΑ</h2><table>${row('Τιμή ανά ημέρα',r.rate?money(r.rate):'')}${row('Συνολικό μίσθωμα',tot?money(tot):'')}${row('Εγγύηση','')}</table>
 ${ps.length>1?`<table class="p" style="margin-top:6px"><tr><th>Δόση</th><th>Ημερομηνία</th><th>Ποσό</th><th>Κατάσταση</th></tr>${ps.map((p,i)=>`<tr><td>${i+1}</td><td>${esc(p.date?fdy(p.date):'')}</td><td>${esc(money(p.amount))}</td><td>${p.paid?'Εξοφλήθηκε':'Εκκρεμεί'}</td></tr>`).join('')}</table>`:''}</section>
+<section><h2>ΣΗΜΕΙΩΣΗ ΖΗΜΙΩΝ</h2><div class="dmg"><figure>${carSVG()}<figcaption>Κατά την παράδοση</figcaption><small>Μονογραφές: εκμισθωτής ______ μισθωτής ______</small></figure><figure>${carSVG()}<figcaption>Κατά την επιστροφή</figcaption><small>Μονογραφές: εκμισθωτής ______ μισθωτής ______</small></figure></div><p class="leg">Σημείωσε πάνω στο σχέδιο το σημείο της ζημιάς: Χ για γρατζουνιά, Ο για βαθούλωμα, Σ για σπάσιμο ή ράγισμα.</p></section>
 <section><h2>ΟΡΟΙ</h2><p class="terms">${esc(b.terms||DEF_TERMS)}</p></section>
 <p>Ο μισθωτής δηλώνει ότι παρέλαβε το όχημα στην κατάσταση που περιγράφεται παραπάνω και αποδέχεται τους όρους.</p>
 <div class="sig"><div>Ο εκμισθωτής</div><div>Ο μισθωτής</div></div>
