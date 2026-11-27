@@ -75,8 +75,9 @@ function renderAlerts(){
     back.map(r=>`<div class="al" style="border-color:var(--blue);background:color-mix(in srgb,var(--blue) 8%,var(--bg))">${plateHTML(carOf(r.carId))}<span><b>Επιστροφή</b> ${r.end===today?'σήμερα':'από '+fdy(r.end)} από ${esc(cname(r))}, δεν έχει γίνει αποχρέωση</span><button class="pri sm" data-ret="${esc(r.id)}">Αποχρέωση</button></div>`).join('');
 }
 function renderCal(){
-  const {ms,me,n}=bounds();
-  $('mname').textContent=MN[M]+' '+Y;
+  const yrm=mode==='year',leap=Y%4===0&&(Y%100!==0||Y%400===0);
+  const {ms,me,n}=yrm?{ms:Y+'-01-01',me:Y+'-12-31',n:leap?366:365}:bounds();
+  $('mname').textContent=yrm?String(Y):MN[M]+' '+Y;
   const cars=sortedCars(),live=S.rentals.filter(r=>carOf(r.carId)),inM=live.filter(r=>r.start<=me&&r.end>=ms);
   let got=0,wait=0,late=0,used=0;const plist=[],old=[];
   live.forEach(r=>pays(r).forEach((p,i)=>{if(!p.date)return;
@@ -85,13 +86,14 @@ function renderCal(){
     if(!p.paid&&p.date<today)late+=+p.amount||0}));
   inM.forEach(r=>{used+=span(r.start>ms?r.start:ms,r.end<me?r.end:me)});
   const occ=cars.length?Math.round(used/(cars.length*n)*100):0;
-  $('kpis').innerHTML=[['blue',money(got),'Πληρώθηκα αυτόν τον μήνα'],['',money(wait),'Περιμένω ακόμα'],['red',money(late),'Καθυστερούν συνολικά'],['',occ+'%','Πληρότητα στόλου']]
+  $('kpis').innerHTML=[['blue',money(got),yrm?'Πληρώθηκα το '+Y:'Πληρώθηκα αυτόν τον μήνα'],['',money(wait),'Περιμένω ακόμα'],['red',money(late),'Καθυστερούν συνολικά'],['',occ+'%','Πληρότητα στόλου']]
     .map(k=>`<div class="kpi ${k[0]}"><b>${k[1]}</b><span>${k[2]}</span></div>`).join('');
   document.querySelectorAll('.seg button').forEach(b=>b.classList.toggle('on',b.dataset.mode===mode));
-  $('mgSec').hidden=mode!=='grid';$('tlSec').hidden=mode==='grid';
-  if(mode==='grid')renderGrid(live);
+  $('mgSec').hidden=mode!=='grid';$('tlSec').hidden=mode!=='cars';$('yrSec').hidden=!yrm;document.querySelector('#vCal .cols').hidden=yrm;
+  if(mode==='grid')renderGrid(live);else if(yrm)renderYear(live);
   const tl=$('tl');tl.style.setProperty('--n',n);
-  if(!cars.length){tl.innerHTML=`<div class="empty">Δεν έχεις προσθέσει ακόμα αυτοκίνητα.<br><button class="pri" id="firstCar">Πρόσθεσε το πρώτο αυτοκίνητο</button></div>`;$('firstCar').onclick=()=>openCar(null)}
+  if(mode!=='cars'){}
+  else if(!cars.length){tl.innerHTML=`<div class="empty">Δεν έχεις προσθέσει ακόμα αυτοκίνητα.<br><button class="pri" id="firstCar">Πρόσθεσε το πρώτο αυτοκίνητο</button></div>`;$('firstCar').onclick=()=>openCar(null)}
   else{
     const days=Array.from({length:n},(_,i)=>{const d=new Date(Y,M,i+1);return {i,we:d.getDay()===0||d.getDay()===6,now:iso(d)===today,w:WD[d.getDay()]}});
     let h=`<div class="trow head"><div class="lab"></div>${days.map(d=>`<div class="day${d.we?' we':''}${d.now?' now':''}" style="grid-column:${d.i+2}"><span>${d.w}</span><span>${d.i+1}</span></div>`).join('')}</div>`;
@@ -114,6 +116,25 @@ function renderCal(){
   inM.sort((a,b)=>a.start.localeCompare(b.start));
   $('rents').innerHTML=inM.length?inM.map(rentItem).join(''):'<p class="none">Καμία ενοικίαση αυτόν τον μήνα.</p>';
 }
+function renderYear(live){
+  if(!S.cars.length){$('yrSec').innerHTML='<div class="empty">Δεν έχεις προσθέσει ακόμα αυτοκίνητα.</div>';return}
+  const nc=S.cars.length,ys=Y+'-01-01',ye=Y+'-12-31',cnt={},pay={};
+  live.forEach(r=>{const end=r.end<ye?r.end:ye;const d=pd(r.start>ys?r.start:ys);while(iso(d)<=end){const k=iso(d);cnt[k]=(cnt[k]||0)+1;d.setDate(d.getDate()+1)}
+    pays(r).forEach(p=>{if(p.date&&p.date>=ys&&p.date<=ye){const o=pay[p.date]=pay[p.date]||{paid:0,pend:0};o[p.paid?'paid':'pend']+=+p.amount||0}})});
+  const lvl=c=>{if(!c)return '';const f=c/nc;return f>2/3||nc===1?' l3':f>1/3?' l2':' l1'};
+  let out='<div class="yr">';
+  for(let m=0;m<12;m++){
+    const first=new Date(Y,m,1),off=(first.getDay()+6)%7,nd=new Date(Y,m+1,0).getDate();let rd=0,mon=0,cells='';
+    for(let i=0;i<off;i++)cells+='<span></span>';
+    for(let d=1;d<=nd;d++){const k=iso(new Date(Y,m,d)),c=cnt[k]||0,p=pay[k];rd+=c;if(p)mon+=p.paid+p.pend;
+      const tip=fdy(k)+': '+(c?c+' από '+nc+' νοικιασμένα':'όλα ελεύθερα')+(p?', πληρωμή '+money(p.paid+p.pend)+(p.pend?' (εκκρεμεί)':''):'');
+      cells+=`<button class="yd${lvl(c)}${k===today?' now':''}" data-yday="${k}" title="${esc(tip)}" aria-label="${esc(tip)}">${d}${p?`<i class="${p.pend?'pd':''}"></i>`:''}</button>`}
+    out+=`<div class="ym"><button class="ymh" data-ym="${m}"><b>${MN[m]}</b><small>${rd?rd+(rd===1?' ημέρα':' ημέρες'):'Χωρίς ενοικιάσεις'}${mon?', '+money(mon):''}</small></button><div class="yg">${['Δ','Τ','Τ','Π','Π','Σ','Κ'].map(w=>`<span class="w">${w}</span>`).join('')}${cells}</div></div>`}
+  out+='</div><p class="legend"><span><i class="yd yk"></i>Ελεύθερο</span><span><i class="yd yk l1"></i>Λίγα νοικιασμένα</span><span><i class="yd yk l2"></i>Τα μισά</span><span><i class="yd yk l3"></i>Όλα ή σχεδόν όλα</span><span><i class="ydot"></i>Πληρώθηκα</span><span><i class="ydot pd"></i>Περιμένω πληρωμή</span><span>Πάτα μήνα ή μέρα για να τον δεις αναλυτικά.</span></p>';
+  $('yrSec').innerHTML=out;
+}
+{const yb=document.createElement('button');yb.dataset.mode='year';yb.textContent='Όλος ο χρόνος';document.querySelector('.cal .seg').appendChild(yb);
+ const yd=document.createElement('div');yd.id='yrSec';yd.hidden=true;$('mgSec').after(yd);}
 const PAL=['#2347d6','#b03a7a','#0d7a6e','#b4580f','#5b45c2','#1b6f96','#8a4f2a','#9a2f2f'];
 const carColor=id=>{const i=sortedCars().findIndex(c=>c.id===id);return PAL[(i<0?0:i)%PAL.length]};
 function renderGrid(live){
@@ -261,6 +282,8 @@ document.addEventListener('click',e=>{
   if(t=g('[data-editcar]')){openCar(carOf(t.dataset.editcar));return}
   if(t=g('[data-gocar]')){selCar=t.dataset.gocar;location.hash='#autokinita';return}
   if(t=g('[data-per]')){per=t.dataset.per;renderProfit();return}
+  if(t=g('[data-yday]')){const k=t.dataset.yday,d=pd(k);Y=d.getFullYear();M=d.getMonth();selDay=k;mode='grid';try{localStorage.setItem('cr-mode',mode)}catch(e){}render();window.scrollTo({top:0});return}
+  if(t=g('[data-ym]')){M=+t.dataset.ym;mode='grid';try{localStorage.setItem('cr-mode',mode)}catch(e){}render();window.scrollTo({top:0});return}
   if(t=g('[data-day]')){if(matchMedia('(max-width:700px)').matches){selDay=t.dataset.day;renderGrid(S.rentals.filter(r=>carOf(r.carId)))}else openRental(null,t.dataset.day);return}
   if(t=g('[data-newday]')){openRental(null,t.dataset.newday);return}
   if(t=g('[data-mode]')){mode=t.dataset.mode;try{localStorage.setItem('cr-mode',mode)}catch(e){}render();return}
@@ -468,8 +491,8 @@ $('addCar').onclick=()=>openCar(null);
 
 /* ---------- navigation ---------- */
 $('bNew').onclick=()=>openRental(null);$('bNew2').onclick=()=>openRental(null);
-$('prev').onclick=()=>{M--;if(M<0){M=11;Y--}render()};
-$('next').onclick=()=>{M++;if(M>11){M=0;Y++}render()};
+$('prev').onclick=()=>{if(mode==='year'){Y--;render();return}M--;if(M<0){M=11;Y--}render()};
+$('next').onclick=()=>{if(mode==='year'){Y++;render();return}M++;if(M>11){M=0;Y++}render()};
 $('today').onclick=()=>{Y=new Date().getFullYear();M=new Date().getMonth();render()};
 document.addEventListener('keydown',e=>{if(view!=='imerologio'||document.querySelector('dialog[open]')||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;if(e.key==='ArrowLeft')$('prev').click();if(e.key==='ArrowRight')$('next').click()});
 function route(){const h=location.hash.slice(1);view=['imerologio','autokinita','pelates','kerdi'].includes(h)?h:'imerologio';render()}
