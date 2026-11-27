@@ -207,7 +207,7 @@ function whoHad(){
   if(t&&rs.length>1){rs=rs.filter(r=>{const st=r.start===d&&r.handover&&r.handover.time,en=r.returned&&r.returned.date===d&&r.returned.time;return !(st&&r.handover.time>t)&&!(en&&r.returned.time<t)})}
   if(!rs.length){out.innerHTML=`<p class="none" style="color:var(--ink)">Στις ${fdy(d)}${t?' '+esc(t):''} το αυτοκίνητο <b>δεν ήταν νοικιασμένο</b>.</p>`;return}
   out.innerHTML=(rs.length>1?'<p class="sub red">Εκείνη τη μέρα το είχαν δύο πελάτες. Βάλε ώρα για να βρεις ποιος.</p>':'')+rs.map(r=>{const k=r.customerId&&custOf(r.customerId)||{},h=r.handover,x=r.returned;
-    const rows=[['Τηλέφωνο',k.phone],['Ταυτότητα',k.idNo],['Δίπλωμα',k.license],['ΑΦΜ',k.afm],['Διεύθυνση',k.address],['Παραλαβή',h?fdy(h.date)+(h.time?' '+h.time:''):fdy(r.start)+' (προγραμματισμένη)'],['Επιστροφή',x?fdy(x.date)+(x.time?' '+x.time:''):fdy(r.end)+' (προγραμματισμένη)']].filter(v=>v[1]);
+    const rows=[['Τηλέφωνο',k.phone],['Ταυτότητα',k.idNo],['Δίπλωμα',k.license],['ΑΦΜ',k.afm],['Διεύθυνση',k.address],['Πρόσθετος οδηγός',r.driver2&&r.driver2.name?r.driver2.name+(r.driver2.phone?', '+r.driver2.phone:''):''],['Παραλαβή',h?fdy(h.date)+(h.time?' '+h.time:''):fdy(r.start)+' (προγραμματισμένη)'],['Επιστροφή',x?fdy(x.date)+(x.time?' '+x.time:''):fdy(r.end)+' (προγραμματισμένη)']].filter(v=>v[1]);
     let warn='';if(t){if(r.start===d&&h&&h.time&&h.time>t)warn='Προσοχή: παραλήφθηκε στις '+h.time+', μετά την ώρα που έψαξες.';if(x&&x.date===d&&x.time&&x.time<t)warn='Προσοχή: επιστράφηκε στις '+x.time+', πριν την ώρα που έψαξες.'}
     return `<div class="wcard"><b style="font:700 20px Commissioner,sans-serif">${esc(cname(r))}</b><dl>${rows.map(v=>`<dt>${v[0]}</dt><dd>${esc(v[1])}</dd>`).join('')}</dl>${warn?`<p class="sub red">${esc(warn)}</p>`:''}<div class="row">${r.customerId?`<button class="pri sm" data-k="${esc(r.customerId)}">Καρτέλα πελάτη</button>`:''}<button class="ghost sm" data-r="${esc(r.id)}">Ενοικίαση</button></div></div>`}).join('');
 }
@@ -338,7 +338,7 @@ function openRental(r,day){
   $('rCar').value=r?r.carId:(view==='autokinita'&&selCar)||(free||sortedCars()[0]).id;custOptions($('rCust'),r&&r.customerId);
   $('rRate').value=r?r.rate||'':'';
   $('rS').value=r?r.start:st;$('rE').value=r?r.end:st;$('rNote').value=r?r.note||'':'';$('rKmOut').value=r?r.kmOut||'':'';$('rFuelOut').value=r?r.fuelOut||'':'';
-  $('rReturn').hidden=!r||!!r.returned;$('rHandBtn').hidden=!r||!!r.handover||!!r.returned;$('rDoc').hidden=!r;$('rHand').innerHTML=r&&r.handover?handSummary(r,!r.returned):'';$('rRet').innerHTML=r&&r.returned?retSummary(r):'';
+  $('rReturn').hidden=!r||!!r.returned;$('rHandBtn').hidden=!r||!!r.handover||!!r.returned;$('rDoc').hidden=!r;fillD2(r);$('rHand').innerHTML=r&&r.handover?handSummary(r,!r.returned):'';$('rRet').innerHTML=r&&r.returned?retSummary(r):'';
   $('rPays').innerHTML='';(r&&pays(r).length?pays(r):[{date:r?r.end:st}]).forEach(payRow);rateHint();
   const b=$('rDel');b.hidden=!r;armDel(b,'Διαγραφή');$('dR').showModal()}
 $('rE').addEventListener('change',()=>{const f=$('rPays').firstElementChild;if(!ED.r&&$('rPays').children.length===1&&f)f.querySelector('input[type=date]').value=$('rE').value});
@@ -423,7 +423,7 @@ $('fR').addEventListener('submit',e=>{e.preventDefault();
   const clash=S.rentals.find(x=>x.carId===carId&&(!ED.r||x.id!==ED.r.id)&&x.start<=en&&x.end>=s);
   if(clash&&!$('fR').dataset.ok){$('fR').dataset.ok='1';$('rMsg').textContent='Το αυτοκίνητο είναι ήδη νοικιασμένο σε '+cname(clash)+' ('+fd(clash.start)+' έως '+fd(clash.end)+'). Πάτα ξανά Αποθήκευση για να το κρατήσεις.';return}
   const old=ED.r||{};
-  put('rentals',Object.assign({},old,{id:old.id||uid(),carId,customerId:$('rCust').value,start:s,end:en,payments:readPays(),kmOut:$('rKmOut').value===''?'':+$('rKmOut').value,fuelOut:$('rFuelOut').value,rate:$('rRate').value===''?'':+$('rRate').value,note:$('rNote').value.trim()}));
+  put('rentals',Object.assign({},old,{id:old.id||uid(),carId,customerId:$('rCust').value,start:s,end:en,payments:readPays(),kmOut:$('rKmOut').value===''?'':+$('rKmOut').value,fuelOut:$('rFuelOut').value,rate:$('rRate').value===''?'':+$('rRate').value,note:$('rNote').value.trim(),driver2:readD2()}));
   if(view==='imerologio'){const d=pd(s);if(d.getFullYear()!==Y||d.getMonth()!==M){Y=d.getFullYear();M=d.getMonth();render()}}
   $('dR').close()});
 
@@ -528,33 +528,34 @@ const carSVG=()=>`<svg viewBox="0 0 320 170" xmlns="http://www.w3.org/2000/svg" 
 <path d="M286 44L294 56M286 126L294 114M28 48L24 60M28 122L24 110" stroke-width="2.5"/>
 <g fill="#555" stroke="none" text-anchor="middle"><text x="160" y="12">ΑΡΙΣΤΕΡΗ ΠΛΕΥΡΑ</text><text x="160" y="166">ΔΕΞΙΑ ΠΛΕΥΡΑ</text><text x="312" y="88" transform="rotate(90 312 85)">ΕΜΠΡΟΣ</text><text x="9" y="88" transform="rotate(-90 9 85)">ΠΙΣΩ</text></g>
 </svg>`;
-function contractHTML(r,b){const c=carOf(r.carId)||{},k=(r.customerId&&custOf(r.customerId))||{name:r.customer||''},h=r.handover||{};
+function contractHTML(r,b){const c=carOf(r.carId)||{},k=(r.customerId&&custOf(r.customerId))||{name:r.customer||''},h=r.handover||{},d2=r.driver2||{};
   const d=chargeDays(r.start,r.end),ps=pays(r),tot=ps.reduce((s,p)=>s+(+p.amount||0),0);
   const row=(l,v)=>`<tr><th>${esc(l)}</th><td>${v!==''&&v!=null?esc(v):'<span class="bl"></span>'}</td></tr>`;
   const no=String(r.id||'').slice(-6).toUpperCase();
   return `<!DOCTYPE html><html lang="el"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ενοικιαστήριο ${esc(c.plate||'')} ${esc(k.name||'')}</title><style>
-@page{size:A4;margin:11mm}*{box-sizing:border-box}body{font:10.5pt/1.45 Arial,Helvetica,sans-serif;color:#111;margin:0;padding:14px;background:#fff}
+@page{size:A4;margin:9mm 10mm}*{box-sizing:border-box}body{font:10.5pt/1.45 Arial,Helvetica,sans-serif;color:#111;margin:0;padding:14px;background:#fff}
 h1{font-size:16pt;margin:0;text-align:center}p.s{text-align:center;margin:2px 0 12px;color:#444}
 .g{display:grid;grid-template-columns:1fr 1fr;gap:10px}@media (max-width:560px){.g{grid-template-columns:1fr}}
 section{border:1px solid #999;border-radius:6px;padding:7px 10px;margin-bottom:10px;break-inside:avoid}h2{font-size:10pt;margin:0 0 5px;letter-spacing:.04em}
 table{width:100%;border-collapse:collapse}th{text-align:left;font-weight:normal;color:#555;width:44%;padding:2px 6px 2px 0;vertical-align:top}td{padding:2px 0;font-weight:bold}
 .bl{display:inline-block;width:100%;border-bottom:1px solid #aaa;height:1.1em}
 table.p th,table.p td{border-bottom:1px solid #ddd;font-weight:normal;padding:3px 4px;width:auto;color:#111}table.p th{color:#555}
-.terms{font-size:9pt;white-space:pre-wrap;margin:0}
+.terms{font-size:9pt;white-space:pre-wrap;margin:0}.sig.s3{grid-template-columns:1fr 1fr 1fr;gap:28px}.g2{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media (max-width:560px){.g2{grid-template-columns:1fr}}
 .dmg{display:grid;grid-template-columns:1fr 1fr;gap:14px}.dmg figure{margin:0;text-align:center}.dmg svg{width:100%;height:auto;max-height:150px}.dmg figcaption{font-size:9pt;font-weight:bold;margin-top:2px}.dmg small{display:block;font-size:8.5pt;color:#444;margin-top:6px}.leg{font-size:8.5pt;color:#444;margin:6px 0 0}
-.sig{display:grid;grid-template-columns:1fr 1fr;gap:40px;margin-top:34px;text-align:center}@media print{body{padding:0;font-size:9.5pt;line-height:1.3}h1{font-size:14pt}p.s{margin-bottom:8px}section{margin-bottom:6px;padding:5px 9px}th,td{padding:1px 0}.dmg svg{max-height:150px}.sig{margin-top:22px}}.sig div{border-top:1px solid #111;padding-top:4px}
+.sig{display:grid;grid-template-columns:1fr 1fr;gap:40px;margin-top:34px;text-align:center}@media print{body{padding:0;font-size:9.5pt;line-height:1.3}h1{font-size:14pt}p.s{margin-bottom:8px}section{margin-bottom:6px;padding:5px 9px}th,td{padding:1px 0}.dmg svg{max-height:120px}.terms{font-size:8.5pt;columns:2;column-gap:18px}.leg{margin-top:3px}.sig{margin-top:16px}}.sig div{border-top:1px solid #111;padding-top:4px}
 </style></head><body>
 <h1>Συμφωνητικό μίσθωσης αυτοκινήτου</h1><p class="s">Αριθμός ${esc(no)}, ${esc(fdy(today))}</p>
 <div class="g"><section><h2>ΕΚΜΙΣΘΩΤΗΣ</h2><table>${row('Επωνυμία',b.name)}${row('ΑΦΜ',b.afm)}${row('ΔΟΥ',b.doy)}${row('Διεύθυνση',b.addr)}${row('Τηλέφωνο',b.phone)}</table></section>
 <section><h2>ΜΙΣΘΩΤΗΣ</h2><table>${row('Ονοματεπώνυμο',k.name)}${row('Αρ. ταυτότητας',k.idNo)}${row('Δίπλωμα οδήγησης',k.license)}${row('Λήξη διπλώματος',k.licExp?fdy(k.licExp):'')}${row('ΑΦΜ',k.afm)}${row('Διεύθυνση',k.address)}${row('Τηλέφωνο',k.phone)}</table></section></div>
 <div class="g"><section><h2>ΟΧΗΜΑ</h2><table>${row('Πινακίδα',c.plate)}${row('Μάρκα και μοντέλο',c.model)}${row('Έτος',c.year)}${row('Αρ. πλαισίου',c.vin)}</table></section>
 <section><h2>ΔΙΑΡΚΕΙΑ ΚΑΙ ΠΑΡΑΔΟΣΗ</h2><table>${row('Παραλαβή',fdy(r.start)+(h.time?' '+h.time:''))}${row('Επιστροφή',fdy(r.end))}${row('Ημέρες χρέωσης',String(d))}${row('Χιλιόμετρα παράδοσης',h.km||r.kmOut?(+(h.km||r.kmOut)).toLocaleString('el-GR'):'')}${row('Καύσιμο παράδοσης',h.fuel||r.fuelOut||'')}${row('Υπάρχουσες φθορές',h.damage||(r.handover?'Καμία':''))}</table></section></div>
+<section><h2>ΠΡΟΣΘΕΤΟΣ ΟΔΗΓΟΣ</h2><div class="g2"><table>${row('Ονοματεπώνυμο',d2.name)}${row('Αρ. ταυτότητας',d2.idNo)}${row('Τηλέφωνο',d2.phone)}</table><table>${row('Δίπλωμα οδήγησης',d2.license)}${row('Λήξη διπλώματος',d2.licExp?fdy(d2.licExp):'')}</table></div></section>
 <section><h2>ΜΙΣΘΩΜΑ</h2><table>${row('Τιμή ανά ημέρα',r.rate?money(r.rate):'')}${row('Συνολικό μίσθωμα',tot?money(tot):'')}${row('Εγγύηση','')}</table>
 ${ps.length>1?`<table class="p" style="margin-top:6px"><tr><th>Δόση</th><th>Ημερομηνία</th><th>Ποσό</th><th>Κατάσταση</th></tr>${ps.map((p,i)=>`<tr><td>${i+1}</td><td>${esc(p.date?fdy(p.date):'')}</td><td>${esc(money(p.amount))}</td><td>${p.paid?'Εξοφλήθηκε':'Εκκρεμεί'}</td></tr>`).join('')}</table>`:''}</section>
 <section><h2>ΣΗΜΕΙΩΣΗ ΖΗΜΙΩΝ</h2><div class="dmg"><figure>${carSVG()}<figcaption>Κατά την παράδοση</figcaption><small>Μονογραφές: εκμισθωτής ______ μισθωτής ______</small></figure><figure>${carSVG()}<figcaption>Κατά την επιστροφή</figcaption><small>Μονογραφές: εκμισθωτής ______ μισθωτής ______</small></figure></div><p class="leg">Σημείωσε πάνω στο σχέδιο το σημείο της ζημιάς: Χ για γρατζουνιά, Ο για βαθούλωμα, Σ για σπάσιμο ή ράγισμα.</p></section>
 <section><h2>ΟΡΟΙ</h2><p class="terms">${esc(b.terms||DEF_TERMS)}</p></section>
-<p>Ο μισθωτής δηλώνει ότι παρέλαβε το όχημα στην κατάσταση που περιγράφεται παραπάνω και αποδέχεται τους όρους.</p>
-<div class="sig"><div>Ο εκμισθωτής</div><div>Ο μισθωτής</div></div>
+<p>${d2.name?'Ο μισθωτής και ο πρόσθετος οδηγός δηλώνουν ότι το όχημα παραδόθηκε στην κατάσταση που περιγράφεται παραπάνω και αποδέχονται τους όρους.':'Ο μισθωτής δηλώνει ότι παρέλαβε το όχημα στην κατάσταση που περιγράφεται παραπάνω και αποδέχεται τους όρους.'}</p>
+<div class="sig${d2.name?' s3':''}"><div>Ο εκμισθωτής</div><div>Ο μισθωτής</div>${d2.name?'<div>Ο πρόσθετος οδηγός</div>':''}</div>
 </body></html>`}
 
 document.body.insertAdjacentHTML('beforeend',`<dialog id="dT"><form id="fT" novalidate>
@@ -626,8 +627,8 @@ function backupBook(){const plate=id=>(carOf(id)||{}).plate||'',sum=(l,f)=>l.red
   return workbook([
     ['Αυτοκίνητα',[['Πινακίδα','s',12],['Μοντέλο','s',20],['Έτος','s',7],['Αρ. πλαισίου','s',20],['Επόμενο ΚΤΕΟ','d',13],['Λήξη ασφάλειας','d',14],['Ασφάλιστρο τον χρόνο','m',14],['Τέλη τον χρόνο','m',12],['Δόση τον μήνα','m',12],['Το έχω από','d',12],['Σημειώσεις','s',30]],
       sortedCars().map(c=>[c.plate,c.model||'',c.year||'',c.vin||'',c.kteoNext||'',c.insExp||'',c.insCost,c.taxCost,c.instCost,c.since||'',c.note||''])],
-    ['Ενοικιάσεις',[['Πινακίδα','s',12],['Πελάτης','s',22],['Από','d',11],['Έως','d',11],['Ημέρες','n',8],['Τιμή ανά ημέρα','m',12],['Σύνολο','m',12],['Πληρώθηκε','m',12],['Εκκρεμεί','m',12],['Χλμ παράδοσης','n',12],['Χλμ επιστροφής','n',12],['Επιστράφηκε','d',12],['Ζημιά επιστροφής','s',26],['Σημειώσεις','s',30]],
-      rents.map(r=>{const ps=pays(r),x=r.returned||{};return [plate(r.carId),cname(r),r.start,r.end,chargeDays(r.start,r.end),r.rate,sum(ps,()=>1),sum(ps,p=>p.paid),sum(ps,p=>!p.paid),(r.handover&&r.handover.km)||r.kmOut,x.km,x.date||'',x.damage||'',r.note||'']})],
+    ['Ενοικιάσεις',[['Πινακίδα','s',12],['Πελάτης','s',22],['Πρόσθετος οδηγός','s',22],['Από','d',11],['Έως','d',11],['Ημέρες','n',8],['Τιμή ανά ημέρα','m',12],['Σύνολο','m',12],['Πληρώθηκε','m',12],['Εκκρεμεί','m',12],['Χλμ παράδοσης','n',12],['Χλμ επιστροφής','n',12],['Επιστράφηκε','d',12],['Ζημιά επιστροφής','s',26],['Σημειώσεις','s',30]],
+      rents.map(r=>{const ps=pays(r),x=r.returned||{};return [plate(r.carId),cname(r),(r.driver2&&r.driver2.name)||'',r.start,r.end,chargeDays(r.start,r.end),r.rate,sum(ps,()=>1),sum(ps,p=>p.paid),sum(ps,p=>!p.paid),(r.handover&&r.handover.km)||r.kmOut,x.km,x.date||'',x.damage||'',r.note||'']})],
     ['Πληρωμές',[['Ημερομηνία','d',12],['Πινακίδα','s',12],['Πελάτης','s',22],['Ποσό','m',12],['Κατάσταση','s',13]],pl],
     ['Πελάτες',[['Ονοματεπώνυμο','s',24],['Τηλέφωνο','s',14],['Email','s',24],['Αρ. ταυτότητας','s',14],['ΑΦΜ','s',12],['Δίπλωμα','s',14],['Λήξη διπλώματος','d',14],['Διεύθυνση','s',30],['Σημειώσεις','s',30]],
       [...S.customers].sort((a,b)=>String(a.name).localeCompare(String(b.name),'el')).map(k=>[k.name||'',k.phone||'',k.email||'',k.idNo||'',k.afm||'',k.license||'',k.licExp||'',k.address||'',k.note||''])],
@@ -639,6 +640,20 @@ function backupBook(){const plate=id=>(carOf(id)||{}).plate||'',sum=(l,f)=>l.red
    try{await saveFile('Enoikiaseis_'+today+'.xlsx',backupBook(),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');b.textContent='Κατέβηκε ✓'}
    catch(e){b.textContent=e&&e.code==='declined'?old:'Δεν κατέβηκε'}
    setTimeout(()=>{b.textContent=old},2500)}}
+
+/* πρόσθετος οδηγός */
+$('rCust').closest('label').insertAdjacentHTML('afterend',`<details id="d2Box"><summary>Πρόσθετος οδηγός</summary><fieldset style="margin-top:8px"><label>Από τους πελάτες<select id="d2Pick"></select></label>
+<div class="two"><label>Ονοματεπώνυμο<input id="d2Name" autocomplete="off"></label><label>Τηλέφωνο<input id="d2Phone" inputmode="tel" autocomplete="off"></label></div>
+<div class="two"><label>Αρ. ταυτότητας<input id="d2Id" autocomplete="off"></label><label>Αρ. διπλώματος<input id="d2Lic" autocomplete="off"></label></div>
+<div class="two"><label>Λήξη διπλώματος<input type="date" id="d2LicExp"></label><span></span></div><p class="msg" id="d2Msg"></p></fieldset></details>`);
+const D2={d2Name:'name',d2Phone:'phone',d2Id:'idNo',d2Lic:'license',d2LicExp:'licExp'};
+function d2Warn(){const e=$('d2LicExp').value,end=$('rE').value;$('d2Msg').textContent=e&&e<(end||today)?'Το δίπλωμα του πρόσθετου οδηγού λήγει πριν τελειώσει η ενοικίαση.':''}
+function fillD2(r){const d=(r&&r.driver2)||{};Object.entries(D2).forEach(([id,f])=>$(id).value=d[f]||'');
+  custOptions($('d2Pick'),'');$('d2Pick').options[0].textContent='Διάλεξε για να συμπληρωθεί μόνο του';$('d2Box').open=!!d.name;d2Warn()}
+function readD2(){const o={};Object.entries(D2).forEach(([id,f])=>{const v=$(id).value.trim();if(v)o[f]=v});return o.name?o:null}
+$('d2Pick').addEventListener('change',()=>{const k=custOf($('d2Pick').value);if(!k)return;Object.entries(D2).forEach(([id,f])=>$(id).value=k[f]||'');d2Warn()});
+['d2LicExp','rE'].forEach(id=>$(id).addEventListener('input',d2Warn));
+$('fR').addEventListener('submit',()=>{if($('d2Name').value.trim()===''&&Object.keys(D2).some(id=>$(id).value.trim())){$('d2Box').open=true}},true);
 
 /* ---------- navigation ---------- */
 $('bNew').onclick=()=>openRental(null);$('bNew2').onclick=()=>openRental(null);
