@@ -1,0 +1,1 @@
+window.CONFIG={url:'https://meyjgbotfxrfqtsjppkj.supabase.co',key:'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1leWpnYm90ZnhyZnF0c2pwcGtqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU3MzE5NjYsImV4cCI6MjExMTMwNzk2Nn0.AWYe5vFgfC7YSRJHpiAJ2cSViXg0uos9NAZ7Ume933s'};
