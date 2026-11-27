@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1d2226">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Ενοικιάσεις">
+<title>Ενοικιάσεις αυτοκινήτων</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Commissioner:wght@500;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="login" class="login" hidden><form id="fLogin" class="lbox" novalidate>
+  <h1>Ενοικιάσεις αυτοκινήτων</h1><p class="sub" id="lSub">Σύνδεση στον λογαριασμό σου</p>
+  <label>Email<input type="email" id="lEmail" autocomplete="username" required></label>
+  <label>Κωδικός<input type="password" id="lPass" autocomplete="current-password" required minlength="6"></label>
+  <p class="msg" id="lMsg"></p>
+  <button class="pri" id="lBtn">Σύνδεση</button>
+  <button type="button" class="ghost" id="lMode">Πρώτη φορά; Δημιουργία λογαριασμού</button>
+  <button type="button" class="ghost sm" id="lForgot">Ξέχασα τον κωδικό</button>
+</form></div>
+<header class="band top"><div class="wrap">
+  <div class="hrow"><h1>Ενοικιάσεις αυτοκινήτων</h1>
+    <div class="acts"><button id="bNew" class="pri">Νέα ενοικίαση</button><button id="bOut" class="ghost sm">Αποσύνδεση</button></div></div>
+  <nav class="tabs"><a href="#imerologio">Ημερολόγιο</a><a href="#autokinita">Αυτοκίνητα</a><a href="#pelates">Πελάτες</a></nav>
+  <div class="calhead" id="calhead">
+    <div class="mnav"><button id="prev" aria-label="Προηγούμενος μήνας">‹</button><div id="mname"></div><button id="next" aria-label="Επόμενος μήνας">›</button><button id="today" class="ghost sm">Τρέχων μήνας</button></div>
+    <div class="kpis" id="kpis"></div>
+  </div>
+</div></header>
+
+<main class="wrap">
+  <div id="alerts"></div>
+  <div id="vCal">
+    <section class="band cal">
+      <div class="seg"><button data-mode="grid">Ημερολόγιο μήνα</button><button data-mode="cars">Ανά αυτοκίνητο</button></div>
+      <div id="mgSec"><div class="mg-h"><span>Δευ</span><span>Τρι</span><span>Τετ</span><span>Πεμ</span><span>Παρ</span><span>Σαβ</span><span>Κυρ</span></div><div id="mgrid"></div><div id="dayP"></div>
+        <p class="legend"><span class="dsk">Πάτα μια μέρα για νέα ενοικίαση από εκείνη τη μέρα.</span><span class="mob">Πάτα μια μέρα για να δεις τι γίνεται εκείνη τη μέρα.</span><span><i class="pm">350 €</i>Πληρώθηκα</span><span><i class="pm pend">350 €</i>Περιμένω πληρωμή</span><span><i class="mark"></i>Service κ.ά.</span><span><i class="mark damage"></i>Ζημιά</span></p></div>
+    </section>
+    <section class="band tl" id="tlSec"><div class="scroll"><div id="tl"></div></div>
+      <p class="legend"><span><i class="lg-bar"></i>Ενοικίαση</span><span><i class="coin"></i>Πληρώθηκα</span><span><i class="coin pend"></i>Περιμένω πληρωμή</span><span><i class="mark"></i>Service, λάστιχα κ.ά.</span><span><i class="mark damage"></i>Ζημιά</span></p></section>
+    <section class="band cols">
+      <div><h2>Πότε πληρώνομαι</h2><div id="pays"></div></div>
+      <div><h2>Ενοικιάσεις του μήνα</h2><div id="rents"></div></div>
+    </section>
+  </div>
+  <section id="vCars" class="band" hidden>
+    <div class="hrow"><h2>Αυτοκίνητα</h2><button class="pri" id="addCar">Νέο αυτοκίνητο</button></div>
+    <div class="whob"><h3>Ποιος είχε το αυτοκίνητο;</h3><p class="sub">Για κλήσεις, κάμερες ή ζημιές: διάλεξε πινακίδα, μέρα και, αν την ξέρεις, ώρα.</p>
+      <div class="wrow"><select id="wCar" aria-label="Αυτοκίνητο"></select><input type="date" id="wDate" aria-label="Ημερομηνία"><input type="time" id="wTime" aria-label="Ώρα"></div>
+      <div id="wRes"></div></div>
+    <div class="cgrid" id="carGrid"></div>
+    <div id="carDet"></div>
+  </section>
+  <section id="vCust" class="band" hidden>
+    <div class="hrow"><h2>Πελάτες</h2><div class="acts search"><input id="q" type="search" placeholder="Αναζήτηση με όνομα, τηλέφωνο, ταυτότητα" aria-label="Αναζήτηση πελάτη"><button class="pri" id="addCust">Νέος πελάτης</button></div></div>
+    <div id="custList"></div>
+  </section>
+  <p id="sync" class="sync"></p>
+</main>
+<nav class="bnav" aria-label="Μενού"><a href="#imerologio"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Ημερολόγιο</a><a href="#autokinita"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16v-4l2-5h12l2 5v4z"/><circle cx="7.5" cy="16.5" r="1.8"/><circle cx="16.5" cy="16.5" r="1.8"/></svg>Αυτοκίνητα</a><a href="#pelates"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c.6-3.6 3-5.5 6-5.5s5.4 1.9 6 5.5"/><path d="M16 5.2a3 3 0 0 1 0 5.6M18 14.8c1.6.7 2.6 2.4 3 5.2"/></svg>Πελάτες</a><button id="bNew2" class="bplus"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Νέα</button></nav>
+
+<dialog id="dR"><form id="fR" novalidate>
+  <h3 id="dRt">Νέα ενοικίαση</h3>
+  <label>Αυτοκίνητο<select id="rCar"></select></label>
+  <label>Πελάτης<span class="pick"><select id="rCust"></select><button type="button" id="rNewCust" class="ghost sm">Νέος πελάτης</button></span></label>
+  <div class="two"><label>Παραλαβή<input type="date" id="rS"></label><label>Επιστροφή<input type="date" id="rE"></label></div>
+  <div class="two"><label>Τιμή ανά ημέρα €<input type="number" id="rRate" step="0.01" min="0" inputmode="decimal" placeholder="π.χ. 35"></label><p class="sub" id="rHint" style="align-self:end;padding-bottom:10px"></p></div>
+  <fieldset><legend>Πότε πληρώνομαι</legend><div id="rPays" style="display:grid;gap:8px"></div>
+    <div class="row"><button type="button" id="addPay" class="ghost sm">Προσθήκη πληρωμής</button><button type="button" id="monthly" class="ghost sm">Μηνιαίες δόσεις</button></div></fieldset>
+  <div class="two"><label>Χιλιόμετρα παράδοσης<input type="number" id="rKmOut" inputmode="numeric" min="0"></label><label>Καύσιμο παράδοσης<select id="rFuelOut"><option value="">Δεν σημειώθηκε</option><option>Γεμάτο</option><option>3/4</option><option>1/2</option><option>1/4</option><option>Ρεζέρβα</option></select></label></div>
+  <div id="rHand"></div>
+  <div id="rRet"></div>
+  <label>Σημείωση<textarea id="rNote" rows="2"></textarea></label>
+  <p class="msg" id="rMsg"></p>
+  <div class="foot"><button type="button" id="rDel" class="danger">Διαγραφή</button><span></span><button type="button" id="rHandBtn" class="ghost">Παράδοση</button><button type="button" id="rReturn" class="ghost">Αποχρέωση</button><button type="button" class="ghost" data-close>Άκυρο</button><button class="pri">Αποθήκευση</button></div>
+</form></dialog>
+
+<dialog id="dK"><form id="fK" novalidate>
+  <h3 id="dKt">Νέος πελάτης</h3>
+  <label>Ονοματεπώνυμο<input id="kName" autocomplete="off"></label>
+  <div class="two"><label>Τηλέφωνο<input id="kPhone" type="tel" autocomplete="off"></label><label>Email<input id="kEmail" type="email" autocomplete="off"></label></div>
+  <div class="two"><label>Αρ. ταυτότητας ή διαβατηρίου<input id="kId" autocomplete="off"></label><label>ΑΦΜ<input id="kAfm" inputmode="numeric" autocomplete="off"></label></div>
+  <div class="two"><label>Αρ. διπλώματος<input id="kLic" autocomplete="off"></label><label>Λήξη διπλώματος<input id="kLicExp" type="date"></label></div>
+  <label>Διεύθυνση<input id="kAddr" autocomplete="off" placeholder="Οδός, αριθμός, πόλη, ΤΚ"></label>
+  <label>Σημειώσεις<textarea id="kNote" rows="2"></textarea></label>
+  <fieldset><legend>Έγγραφα πελάτη</legend><div class="files" id="kFiles"></div>
+    <div class="up" data-up><select id="kKind" aria-label="Είδος εγγράφου"><option>Ταυτότητα</option><option>Δίπλωμα</option><option>Συμβόλαιο ενοικίασης</option><option>Υπογραφή</option><option>Άλλο</option></select><label class="upbtn">Ανέβασμα αρχείου<input type="file" id="kUp" accept="image/*,application/pdf" multiple></label></div>
+    <p class="msg" id="kUpMsg"></p></fieldset>
+  <div id="kRents"></div>
+  <p class="msg" id="kMsg"></p>
+  <div class="foot"><button type="button" id="kDel" class="danger">Διαγραφή</button><span></span><button type="button" class="ghost" data-close>Άκυρο</button><button class="pri">Αποθήκευση</button></div>
+</form></dialog>
+
+<dialog id="dL"><form id="fL" novalidate>
+  <h3 id="dLt">Νέα καταχώριση</h3>
+  <div class="two"><label>Αυτοκίνητο<select id="lCar"></select></label><label>Τι έγινε<select id="lType"></select></label></div>
+  <div class="two"><label>Ημερομηνία<input type="date" id="lDate"></label><label>Χιλιόμετρα<input type="number" id="lKm" inputmode="numeric" min="0" placeholder="π.χ. 85400"></label></div>
+  <div class="two"><label>Κόστος €<input type="number" id="lCost" step="0.01" min="0" inputmode="decimal"></label><label>Σε ποια ενοικίαση<select id="lRent"></select></label></div>
+  <label>Περιγραφή<textarea id="lNote" rows="3" placeholder="Τι έγινε, πού έγινε, συνεργείο"></textarea></label>
+  <fieldset><legend>Τιμολόγια και φωτογραφίες</legend><div class="files" id="lFiles"></div>
+    <div class="up" data-up><select id="lKind" aria-label="Είδος αρχείου"><option>Τιμολόγιο</option><option>Φωτογραφία</option><option>Δήλωση ατυχήματος</option><option>Άλλο</option></select><label class="upbtn">Ανέβασμα αρχείου<input type="file" id="lUp" accept="image/*,application/pdf" multiple></label></div>
+    <p class="msg" id="lUpMsg"></p></fieldset>
+  <p class="msg" id="lMsg"></p>
+  <div class="foot"><button type="button" id="lDel" class="danger">Διαγραφή</button><span></span><button type="button" class="ghost" data-close>Άκυρο</button><button class="pri">Αποθήκευση</button></div>
+</form></dialog>
+
+<dialog id="dH"><form id="fH" novalidate>
+  <h3>Παράδοση αυτοκινήτου</h3>
+  <p class="sub" id="hInfo"></p>
+  <div class="two"><label>Ημερομηνία παράδοσης<input type="date" id="hDate"></label><label>Ώρα<input type="time" id="hTime"></label></div>
+  <div class="two"><label>Χιλιόμετρα<input type="number" id="hKm" inputmode="numeric" min="0"></label><label>Καύσιμο<select id="hFuel"><option value="">Δεν σημειώθηκε</option><option>Γεμάτο</option><option>3/4</option><option>1/2</option><option>1/4</option><option>Ρεζέρβα</option></select></label></div>
+  <label>Υπάρχουσες φθορές<textarea id="hDmg" rows="2" placeholder="π.χ. μικρή γρατζουνιά μπροστά δεξιά, βαθούλωμα πίσω πόρτα"></textarea></label>
+  <fieldset><legend>Φωτογραφίες παράδοσης</legend>
+    <p class="sub" style="font-size:14px">Βγάλε μπροστά, πίσω, τις δύο πλευρές, τις ζάντες, το εσωτερικό και τον πίνακα με χιλιόμετρα και καύσιμο.</p>
+    <div class="files" id="hFiles"></div>
+    <div class="up" data-up><select id="hKind" hidden><option>Φωτογραφία παράδοσης</option></select><label class="upbtn">Ανέβασμα φωτογραφιών<input type="file" id="hUp" accept="image/*" multiple></label></div>
+    <p class="msg" id="hUpMsg"></p></fieldset>
+  <p class="msg" id="hMsg"></p>
+  <div class="foot"><span></span><button type="button" class="ghost" data-close>Άκυρο</button><button class="pri">Ολοκλήρωση παράδοσης</button></div>
+</form></dialog>
+
+<dialog id="dX"><form id="fX" novalidate>
+  <h3>Αποχρέωση αυτοκινήτου</h3>
+  <p class="sub" id="xInfo"></p>
+  <div id="xHand"></div>
+  <div class="two"><label>Ημερομηνία επιστροφής<input type="date" id="xDate"></label><label>Ώρα<input type="time" id="xTime"></label></div>
+  <div class="two"><label>Χιλιόμετρα επιστροφής<input type="number" id="xKm" inputmode="numeric" min="0"></label><label>Καύσιμο επιστροφής<select id="xFuel"><option value="">Δεν σημειώθηκε</option><option>Γεμάτο</option><option>3/4</option><option>1/2</option><option>1/4</option><option>Ρεζέρβα</option></select></label></div>
+  <p class="sub" id="xKmInfo"></p>
+  <fieldset><legend>Κατάσταση αυτοκινήτου</legend>
+    <label class="chk"><input type="radio" name="xOk" value="ok" checked> Χωρίς ζημιές</label>
+    <label class="chk"><input type="radio" name="xOk" value="damage"> Υπάρχει ζημιά</label>
+    <label id="xDmgBox" hidden>Περιγραφή ζημιάς<textarea id="xDmg" rows="2" placeholder="Τι ζημιά, σε ποιο σημείο"></textarea></label>
+    <label>Χρέωση ζημιάς ή επιπλέον χρέωση €<input type="number" id="xExtra" step="0.01" min="0" inputmode="decimal" placeholder="π.χ. καύσιμα, καθυστέρηση, ζημιά"></label>
+  </fieldset>
+  <fieldset><legend>Φωτογραφίες επιστροφής</legend><div class="files" id="xFiles"></div>
+    <div class="up" data-up><select id="xKind" hidden><option>Φωτογραφία επιστροφής</option></select><label class="upbtn">Ανέβασμα φωτογραφιών<input type="file" id="xUp" accept="image/*,application/pdf" multiple></label></div>
+    <p class="msg" id="xUpMsg"></p></fieldset>
+  <div id="xPay"></div>
+  <label>Σημειώσεις<textarea id="xNote" rows="2"></textarea></label>
+  <p class="msg" id="xMsg"></p>
+  <div class="foot"><span></span><button type="button" class="ghost" data-close>Άκυρο</button><button class="pri">Ολοκλήρωση αποχρέωσης</button></div>
+</form></dialog>
+
+<dialog id="dC"><form id="fC" novalidate>
+  <h3 id="dCt">Νέο αυτοκίνητο</h3>
+  <div class="two"><label>Πινακίδα<input id="cPlate" placeholder="ΙΚΧ 1234" autocomplete="off"></label><label>Μοντέλο<input id="cModel" placeholder="Toyota Yaris" autocomplete="off"></label></div>
+  <div class="two"><label>Έτος<input id="cYear" inputmode="numeric" autocomplete="off"></label><label>Αρ. πλαισίου<input id="cVin" autocomplete="off"></label></div>
+  <div class="two"><label>Επόμενο ΚΤΕΟ<input type="date" id="cKteo"></label><label>Λήξη ασφάλειας<input type="date" id="cIns"></label></div>
+  <label>Σημειώσεις<textarea id="cNote" rows="2"></textarea></label>
+  <fieldset><legend>Έγγραφα αυτοκινήτου</legend><div class="files" id="cFiles"></div>
+    <div class="up" data-up><select id="cKind" aria-label="Είδος εγγράφου"><option>Άδεια κυκλοφορίας</option><option>Ασφάλεια</option><option>Τέλη κυκλοφορίας</option><option>ΚΤΕΟ</option><option>Κάρτα καυσαερίων</option><option>Άλλο</option></select><label class="exp">Λήγει<input type="date" id="cExp"></label><label class="upbtn">Ανέβασμα PDF ή φωτογραφίας<input type="file" id="cUp" accept="application/pdf,image/*" multiple></label></div>
+    <p class="msg" id="cUpMsg"></p></fieldset>
+  <p class="msg" id="cMsg"></p>
+  <div class="foot"><button type="button" id="cDel" class="danger">Αφαίρεση</button><span></span><button type="button" class="ghost" data-close>Άκυρο</button><button class="pri">Αποθήκευση</button></div>
+</form></dialog>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
