@@ -3,7 +3,7 @@ const MN=['Ιανουάριος','Φεβρουάριος','Μάρτιος','Απ
 const MS=['Ιαν','Φεβ','Μαρ','Απρ','Μαΐ','Ιουν','Ιουλ','Αυγ','Σεπ','Οκτ','Νοε','Δεκ'];
 const WD=['Κ','Δ','Τ','Τ','Π','Π','Σ'];
 const LT={service:'Service',tyres:'Λάστιχα',damage:'Ζημιά',kteo:'ΚΤΕΟ',insurance:'Ασφάλεια',other:'Άλλο'};
-const LS='car-rentals-v2',COLS=['cars','rentals','customers','logs'];
+const LS='car-rentals-v2',COLS=['cars','rentals','customers','logs','settings'];
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const eur=new Intl.NumberFormat('el-GR',{style:'currency',currency:'EUR',maximumFractionDigits:2});
@@ -15,7 +15,7 @@ const fdy=s=>{if(!s)return '';const d=pd(s);return d.getDate()+' '+MS[d.getMonth
 const span=(a,b)=>Math.round((pd(b)-pd(a))/864e5)+1;
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const today=iso(new Date());
-let S={cars:[],rentals:[],customers:[],logs:[]},A=null,Y=new Date().getFullYear(),M=new Date().getMonth(),view='imerologio',selCar=null;
+let S={cars:[],rentals:[],customers:[],logs:[],settings:[]},A=null,Y=new Date().getFullYear(),M=new Date().getMonth(),view='imerologio',selCar=null;
 const ED={r:null,k:null,l:null,c:null};
 const FS={h:{files:[],added:[],removed:[],saved:false},x:{files:[],added:[],removed:[],saved:false},k:{files:[],added:[],removed:[],saved:false},l:{files:[],added:[],removed:[],saved:false},c:{files:[],added:[],removed:[],saved:false}};
 const soon=iso(new Date(new Date().getFullYear(),new Date().getMonth(),new Date().getDate()+30));
@@ -225,6 +225,7 @@ function renderProfit(){
       pays(r).forEach(p=>{if(!p.date||p.date<a||p.date>b)return;if(p.paid)inc+=+p.amount||0;else pend+=+p.amount||0});
       const s=r.start>a?r.start:a,e0=r.returned?r.returned.date:r.end,e=e0<b?e0:b;if(s<=e)days+=chargeDays(s,e)});
     S.logs.filter(l=>l.carId===c.id&&l.date>=a&&l.date<=b&&+l.cost).forEach(l=>{exp+=+l.cost;by[l.type]=(by[l.type]||0)+(+l.cost)});
+    {const fx=fixedCost(c,a,b);if(fx){exp+=fx;by.fixed=fx}}
     return {c,inc,pend,exp,profit:inc-exp,days,by}});
   rows.sort((x,z)=>z.profit-x.profit);
   const T=rows.reduce((t,r)=>({inc:t.inc+r.inc,pend:t.pend+r.pend,exp:t.exp+r.exp,days:t.days+r.days}),{inc:0,pend:0,exp:0,days:0});
@@ -233,7 +234,7 @@ function renderProfit(){
     .map(k=>`<div class="kpi ${k[0]}"><b>${k[1]}</b><span>${k[2]}</span></div>`).join('');
   const max=Math.max(1,...rows.map(r=>Math.abs(r.profit)));
   const verdict=r=>r.profit>0?'<span class="badge win">Βγάζει χρήματα</span>':r.profit<0?'<span class="badge lose">Χάνει χρήματα</span>':(r.inc||r.exp)?'<span class="badge zero">Ισοφαρίζει</span>':'<span class="badge zero">Χωρίς κίνηση</span>';
-  const brk=r=>Object.entries(r.by).sort((x,z)=>z[1]-x[1]).map(([k,v])=>(LT[k]||'Άλλο')+' '+money(v)).join(', ');
+  const brk=r=>Object.entries(r.by).sort((x,z)=>z[1]-x[1]).map(([k,v])=>(k==='fixed'?'Σταθερά':LT[k]||'Άλλο')+' '+money(v)).join(', ');
   $('pList').innerHTML=rows.map(r=>`<button class="pr" data-gocar="${esc(r.c.id)}">
       <span class="pc">${plateHTML(r.c)}<small>${esc(r.c.model||'')}${r.days?(r.c.model?', ':'')+r.days+(r.days===1?' ημέρα':' ημέρες')+' νοικιασμένο':''}</small></span>
       <span class="num"><small>Έσοδα</small>${money(r.inc)}</span>
@@ -337,7 +338,7 @@ function openRental(r,day){
   $('rCar').value=r?r.carId:(view==='autokinita'&&selCar)||(free||sortedCars()[0]).id;custOptions($('rCust'),r&&r.customerId);
   $('rRate').value=r?r.rate||'':'';
   $('rS').value=r?r.start:st;$('rE').value=r?r.end:st;$('rNote').value=r?r.note||'':'';$('rKmOut').value=r?r.kmOut||'':'';$('rFuelOut').value=r?r.fuelOut||'':'';
-  $('rReturn').hidden=!r||!!r.returned;$('rHandBtn').hidden=!r||!!r.handover||!!r.returned;$('rHand').innerHTML=r&&r.handover?handSummary(r,!r.returned):'';$('rRet').innerHTML=r&&r.returned?retSummary(r):'';
+  $('rReturn').hidden=!r||!!r.returned;$('rHandBtn').hidden=!r||!!r.handover||!!r.returned;$('rDoc').hidden=!r;$('rHand').innerHTML=r&&r.handover?handSummary(r,!r.returned):'';$('rRet').innerHTML=r&&r.returned?retSummary(r):'';
   $('rPays').innerHTML='';(r&&pays(r).length?pays(r):[{date:r?r.end:st}]).forEach(payRow);rateHint();
   const b=$('rDel');b.hidden=!r;armDel(b,'Διαγραφή');$('dR').showModal()}
 $('rE').addEventListener('change',()=>{const f=$('rPays').firstElementChild;if(!ED.r&&$('rPays').children.length===1&&f)f.querySelector('input[type=date]').value=$('rE').value});
@@ -474,7 +475,7 @@ $('fL').addEventListener('submit',e=>{e.preventDefault();
 
 /* ---------- car ---------- */
 function openCar(c){ED.c=c||null;$('cMsg').textContent='';$('dCt').textContent=c?'Στοιχεία αυτοκινήτου':'Νέο αυτοκίνητο';
-  $('cPlate').value=c?c.plate:'';$('cModel').value=c?c.model||'':'';$('cYear').value=c?c.year||'':'';$('cVin').value=c?c.vin||'':'';$('cNote').value=c?c.note||'':'';$('cKteo').value=c?c.kteoNext||'':'';$('cIns').value=c?c.insExp||'':'';
+  $('cPlate').value=c?c.plate:'';$('cModel').value=c?c.model||'':'';$('cYear').value=c?c.year||'':'';$('cVin').value=c?c.vin||'':'';$('cNote').value=c?c.note||'':'';$('cKteo').value=c?c.kteoNext||'':'';$('cIns').value=c?c.insExp||'':'';fillFixed(c);
   $('cUpMsg').textContent='';$('cExp').value='';startFiles('c',c?files(c):[],'cFiles');document.querySelectorAll('[data-up]').forEach(x=>x.hidden=!A);
   const b=$('cDel');b.hidden=!c;armDel(b,'Αφαίρεση');$('dC').showModal();if(!c)$('cPlate').focus()}
 $('cDel').onclick=()=>{const id=ED.c.id;if(S.rentals.some(r=>r.carId===id)||S.logs.some(l=>l.carId===id)){$('cMsg').textContent='Το αυτοκίνητο έχει ενοικιάσεις ή ιστορικό και δεν αφαιρείται.';return}
@@ -483,11 +484,148 @@ $('fC').addEventListener('submit',e=>{e.preventDefault();const p=$('cPlate').val
   if(!p){$('cMsg').textContent='Γράψε την πινακίδα.';return}
   if(S.cars.some(c=>c.plate===p&&(!ED.c||c.id!==ED.c.id))){$('cMsg').textContent='Αυτή η πινακίδα υπάρχει ήδη.';return}
   const o=Object.assign({},ED.c||{},{id:(ED.c&&ED.c.id)||uid(),plate:p,model:$('cModel').value.trim(),year:$('cYear').value.trim(),vin:$('cVin').value.trim(),note:$('cNote').value.trim()});
-  o.kteoNext=$('cKteo').value;o.insExp=$('cIns').value;o.files=commitFiles('c');
+  o.kteoNext=$('cKteo').value;o.insExp=$('cIns').value;readFixed(o);o.files=commitFiles('c');
   const lastExp=k=>o.files.filter(f=>f.kind===k&&f.exp).map(f=>f.exp).sort().pop()||'';
   if(!o.kteoNext)o.kteoNext=lastExp('ΚΤΕΟ');if(!o.insExp)o.insExp=lastExp('Ασφάλεια');
   if(!ED.c)selCar=o.id;put('cars',o);$('dC').close()});
 $('addCar').onclick=()=>openCar(null);
+
+/* ---------- ενοικιαστήριο, αντίγραφο Excel, σταθερά έξοδα ---------- */
+async function saveFile(name,data,mime){
+  if(window.claude&&window.claude.use){const dl=await window.claude.use('downloads');if(!dl)throw {code:'unavailable'};await dl.save({filename:name,data});return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(data instanceof Blob?data:new Blob([data],{type:mime}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)}
+const fname=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^\wͰ-Ͽ]+/g,'_').replace(/^_+|_+$/g,'').slice(0,40);
+
+/* σταθερά έξοδα αυτοκινήτου */
+const FX=[['insCost','cInsCost'],['taxCost','cTaxCost'],['instCost','cInstCost'],['since','cSince']];
+$('cIns').closest('.two').insertAdjacentHTML('afterend',`<fieldset><legend>Σταθερά έξοδα</legend><div class="two"><label>Ασφάλιστρο τον χρόνο (€)<input type="number" min="0" step="0.01" inputmode="decimal" id="cInsCost"></label><label>Τέλη κυκλοφορίας τον χρόνο (€)<input type="number" min="0" step="0.01" inputmode="decimal" id="cTaxCost"></label></div><div class="two"><label>Δόση αγοράς τον μήνα (€)<input type="number" min="0" step="0.01" inputmode="decimal" id="cInstCost"></label><label>Το έχω από<input type="date" id="cSince"></label></div><p class="sub">Μοιράζονται ανά ημέρα στο κέρδος του αυτοκινήτου. Αν τα γράφεις εδώ, μην τα περνάς και στο ιστορικό, για να μη μετρηθούν δύο φορές.</p></fieldset>`);
+function fillFixed(c){FX.forEach(([f,id])=>$(id).value=c&&c[f]!=null?c[f]:'')}
+function readFixed(o){FX.forEach(([f,id])=>{const v=$(id).value;o[f]=f==='since'?v:(v===''?'':+v)})}
+function fixedDaily(c){return ((+c.insCost||0)+(+c.taxCost||0)+(+c.instCost||0)*12)/365}
+function fixedCost(c,a,b){const dd=fixedDaily(c);if(!dd)return 0;
+  const first=c.since||[...S.rentals.filter(r=>r.carId===c.id).map(r=>r.start),...S.logs.filter(l=>l.carId===c.id).map(l=>l.date)].sort()[0]||today;
+  const s=first>a?first:a,e=b<today?b:today;return s>e?0:Math.round(dd*span(s,e)*100)/100}
+
+/* στοιχεία επιχείρησης */
+const BIZ=()=>S.settings.find(x=>x.id==='biz')||{id:'biz'};
+const DEF_TERMS=`1. Ο μισθωτής παραλαμβάνει το όχημα στην κατάσταση που περιγράφεται στο παρόν και το επιστρέφει στην ίδια κατάσταση, στον τόπο και την ημερομηνία που ορίζονται.
+2. Το όχημα το οδηγεί μόνο ο μισθωτής ή οδηγός που δηλώνεται γραπτώς στον εκμισθωτή, με έγκυρο δίπλωμα οδήγησης.
+3. Ο μισθωτής πληρώνει τα καύσιμα, τα διόδια, τις κλήσεις και τα πρόστιμα του διαστήματος της μίσθωσης.
+4. Απαγορεύεται η υπεκμίσθωση, η μεταφορά επιβατών επί πληρωμή, η συμμετοχή σε αγώνες και η έξοδος από τη χώρα χωρίς γραπτή άδεια του εκμισθωτή.
+5. Σε ατύχημα, κλοπή ή βλάβη ο μισθωτής ειδοποιεί αμέσως τον εκμισθωτή και, όπου χρειάζεται, τις αρχές.
+6. Ζημιές που δεν καλύπτει η ασφάλιση και οφείλονται σε υπαιτιότητα του μισθωτή βαρύνουν τον μισθωτή.
+7. Η καθυστέρηση επιστροφής χρεώνεται με το ημερήσιο μίσθωμα για κάθε ημέρα καθυστέρησης.
+8. Για κάθε διαφορά αρμόδια είναι τα δικαστήρια της έδρας του εκμισθωτή.`;
+
+function contractHTML(r,b){const c=carOf(r.carId)||{},k=(r.customerId&&custOf(r.customerId))||{name:r.customer||''},h=r.handover||{};
+  const d=chargeDays(r.start,r.end),ps=pays(r),tot=ps.reduce((s,p)=>s+(+p.amount||0),0);
+  const row=(l,v)=>`<tr><th>${esc(l)}</th><td>${v!==''&&v!=null?esc(v):'<span class="bl"></span>'}</td></tr>`;
+  const no=String(r.id||'').slice(-6).toUpperCase();
+  return `<!DOCTYPE html><html lang="el"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ενοικιαστήριο ${esc(c.plate||'')} ${esc(k.name||'')}</title><style>
+@page{size:A4;margin:14mm}*{box-sizing:border-box}body{font:10.5pt/1.45 Arial,Helvetica,sans-serif;color:#111;margin:0;padding:14px;background:#fff}
+h1{font-size:16pt;margin:0;text-align:center}p.s{text-align:center;margin:2px 0 12px;color:#444}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:10px}@media (max-width:560px){.g{grid-template-columns:1fr}}
+section{border:1px solid #999;border-radius:6px;padding:7px 10px;margin-bottom:10px;break-inside:avoid}h2{font-size:10pt;margin:0 0 5px;letter-spacing:.04em}
+table{width:100%;border-collapse:collapse}th{text-align:left;font-weight:normal;color:#555;width:44%;padding:2px 6px 2px 0;vertical-align:top}td{padding:2px 0;font-weight:bold}
+.bl{display:inline-block;width:100%;border-bottom:1px solid #aaa;height:1.1em}
+table.p th,table.p td{border-bottom:1px solid #ddd;font-weight:normal;padding:3px 4px;width:auto;color:#111}table.p th{color:#555}
+.terms{font-size:9pt;white-space:pre-wrap;margin:0}
+.sig{display:grid;grid-template-columns:1fr 1fr;gap:40px;margin-top:34px;text-align:center}@media print{body{padding:0}section{margin-bottom:8px}.sig{margin-top:26px}}.sig div{border-top:1px solid #111;padding-top:4px}
+</style></head><body>
+<h1>Συμφωνητικό μίσθωσης αυτοκινήτου</h1><p class="s">Αριθμός ${esc(no)}, ${esc(fdy(today))}</p>
+<div class="g"><section><h2>ΕΚΜΙΣΘΩΤΗΣ</h2><table>${row('Επωνυμία',b.name)}${row('ΑΦΜ',b.afm)}${row('ΔΟΥ',b.doy)}${row('Διεύθυνση',b.addr)}${row('Τηλέφωνο',b.phone)}</table></section>
+<section><h2>ΜΙΣΘΩΤΗΣ</h2><table>${row('Ονοματεπώνυμο',k.name)}${row('Αρ. ταυτότητας',k.idNo)}${row('Δίπλωμα οδήγησης',k.license)}${row('Λήξη διπλώματος',k.licExp?fdy(k.licExp):'')}${row('ΑΦΜ',k.afm)}${row('Διεύθυνση',k.address)}${row('Τηλέφωνο',k.phone)}</table></section></div>
+<div class="g"><section><h2>ΟΧΗΜΑ</h2><table>${row('Πινακίδα',c.plate)}${row('Μάρκα και μοντέλο',c.model)}${row('Έτος',c.year)}${row('Αρ. πλαισίου',c.vin)}</table></section>
+<section><h2>ΔΙΑΡΚΕΙΑ ΚΑΙ ΠΑΡΑΔΟΣΗ</h2><table>${row('Παραλαβή',fdy(r.start)+(h.time?' '+h.time:''))}${row('Επιστροφή',fdy(r.end))}${row('Ημέρες χρέωσης',String(d))}${row('Χιλιόμετρα παράδοσης',h.km||r.kmOut?(+(h.km||r.kmOut)).toLocaleString('el-GR'):'')}${row('Καύσιμο παράδοσης',h.fuel||r.fuelOut||'')}${row('Υπάρχουσες φθορές',h.damage||(r.handover?'Καμία':''))}</table></section></div>
+<section><h2>ΜΙΣΘΩΜΑ</h2><table>${row('Τιμή ανά ημέρα',r.rate?money(r.rate):'')}${row('Συνολικό μίσθωμα',tot?money(tot):'')}${row('Εγγύηση','')}</table>
+${ps.length>1?`<table class="p" style="margin-top:6px"><tr><th>Δόση</th><th>Ημερομηνία</th><th>Ποσό</th><th>Κατάσταση</th></tr>${ps.map((p,i)=>`<tr><td>${i+1}</td><td>${esc(p.date?fdy(p.date):'')}</td><td>${esc(money(p.amount))}</td><td>${p.paid?'Εξοφλήθηκε':'Εκκρεμεί'}</td></tr>`).join('')}</table>`:''}</section>
+<section><h2>ΟΡΟΙ</h2><p class="terms">${esc(b.terms||DEF_TERMS)}</p></section>
+<p>Ο μισθωτής δηλώνει ότι παρέλαβε το όχημα στην κατάσταση που περιγράφεται παραπάνω και αποδέχεται τους όρους.</p>
+<div class="sig"><div>Ο εκμισθωτής</div><div>Ο μισθωτής</div></div>
+</body></html>`}
+
+document.body.insertAdjacentHTML('beforeend',`<dialog id="dT"><form id="fT" novalidate>
+<h3>Ενοικιαστήριο</h3>
+<details id="tBiz"><summary>Στοιχεία της επιχείρησής σου και όροι</summary>
+<div class="two"><label>Επωνυμία<input id="tName" autocomplete="organization"></label><label>ΑΦΜ<input id="tAfm" inputmode="numeric"></label></div>
+<div class="two"><label>ΔΟΥ<input id="tDoy"></label><label>Τηλέφωνο<input id="tPhone" inputmode="tel"></label></div>
+<label>Διεύθυνση<input id="tAddr"></label>
+<label>Όροι μίσθωσης<textarea id="tTerms" rows="9"></textarea></label>
+<p class="sub">Οι όροι είναι γενικό πρότυπο. Καλό είναι να τους δει μία φορά ο δικηγόρος σου. Τα στοιχεία αποθηκεύονται και μπαίνουν σε κάθε ενοικιαστήριο.</p>
+</details>
+<iframe id="tPrev" title="Προεπισκόπηση ενοικιαστηρίου" style="width:100%;height:58vh;border:1px solid var(--line);border-radius:12px;background:#fff"></iframe>
+<p class="msg" id="tMsg"></p>
+<div class="foot"><span></span><button type="button" class="ghost" data-close>Κλείσιμο</button><button type="button" class="ghost" id="tDl">Κατέβασμα</button><button type="button" class="pri" id="tPrint">Εκτύπωση</button></div>
+</form></dialog>`);
+const TF={tName:'name',tAfm:'afm',tDoy:'doy',tPhone:'phone',tAddr:'addr',tTerms:'terms'};
+let TR=null,tT=null;
+const tBiz=()=>{const o=Object.assign({},BIZ());Object.entries(TF).forEach(([id,f])=>o[f]=$(id).value.trim());if(o.terms===DEF_TERMS.trim())o.terms='';return o};
+const tDraw=()=>{if(TR)$('tPrev').srcdoc=contractHTML(TR,tBiz())};
+function tKeep(){const n=tBiz(),o=BIZ();if(Object.keys(TF).some(id=>(n[TF[id]]||'')!==(o[TF[id]]||'')))put('settings',n)}
+function openContract(r){TR=r;const b=BIZ();$('tMsg').textContent='';
+  Object.entries(TF).forEach(([id,f])=>$(id).value=b[f]||'');if(!$('tTerms').value)$('tTerms').value=DEF_TERMS;
+  $('tBiz').open=!b.name;tDraw();$('dT').showModal()}
+Object.keys(TF).forEach(id=>$(id).addEventListener('input',()=>{clearTimeout(tT);tT=setTimeout(tDraw,300)}));
+$('dT').addEventListener('close',()=>{if(TR)tKeep();TR=null});
+const tFile=()=>{const c=carOf(TR.carId)||{};return 'Enoikiastirio_'+fname(c.plate)+'_'+TR.start+'.html'};
+$('tPrint').onclick=()=>{if(!TR)return;tKeep();const m=$('tMsg');m.textContent='';
+  try{const w=$('tPrev').contentWindow;w.focus();w.print()}catch(e){m.textContent='Η εκτύπωση δεν άνοιξε εδώ. Πάτα «Κατέβασμα», άνοιξε το αρχείο και τύπωσέ το από εκεί.'}};
+$('tDl').onclick=async()=>{if(!TR)return;tKeep();const m=$('tMsg');m.style.color='';
+  try{await saveFile(tFile(),contractHTML(TR,tBiz()),'text/html;charset=utf-8');m.style.color='var(--blue)';m.textContent='Κατέβηκε. Άνοιξέ το και τύπωσέ το ή στείλ’ το ως PDF.'}
+  catch(e){if(!e||e.code!=='declined')m.textContent='Δεν κατέβηκε το αρχείο. Δοκίμασε ξανά.'}};
+{const b=document.createElement('button');b.type='button';b.id='rDoc';b.className='ghost';b.textContent='Ενοικιαστήριο';$('rHandBtn').before(b);
+ b.onclick=()=>{const r=ED.r&&S.rentals.find(x=>x.id===ED.r.id);if(!r)return;$('dR').close();openContract(r)}}
+
+/* αντίγραφο σε Excel */
+const CRC=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+function crc32(u){let c=0xFFFFFFFF;for(let i=0;i<u.length;i++)c=CRC[(c^u[i])&255]^(c>>>8);return (c^0xFFFFFFFF)>>>0}
+function zipBlob(files,type){const enc=new TextEncoder(),parts=[],cent=[];let off=0;
+  files.forEach(([name,str])=>{const nb=enc.encode(name),db=enc.encode(str),crc=crc32(db);
+    const l=new DataView(new ArrayBuffer(30));l.setUint32(0,0x04034b50,true);l.setUint16(4,20,true);l.setUint16(6,0x0800,true);l.setUint16(12,0x21,true);l.setUint32(14,crc,true);l.setUint32(18,db.length,true);l.setUint32(22,db.length,true);l.setUint16(26,nb.length,true);
+    parts.push(new Uint8Array(l.buffer),nb,db);
+    const h=new DataView(new ArrayBuffer(46));h.setUint32(0,0x02014b50,true);h.setUint16(4,20,true);h.setUint16(6,20,true);h.setUint16(8,0x0800,true);h.setUint16(14,0x21,true);h.setUint32(16,crc,true);h.setUint32(20,db.length,true);h.setUint32(24,db.length,true);h.setUint16(28,nb.length,true);h.setUint32(42,off,true);
+    cent.push(new Uint8Array(h.buffer),nb);off+=30+nb.length+db.length});
+  const cs=cent.reduce((s,u)=>s+u.length,0),e=new DataView(new ArrayBuffer(22));e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,cs,true);e.setUint32(16,off,true);
+  return new Blob([...parts,...cent,new Uint8Array(e.buffer)],{type})}
+const xe=s=>String(s).replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g,'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const colL=i=>{let s='';i++;while(i){const m=(i-1)%26;s=String.fromCharCode(65+m)+s;i=Math.floor((i-1)/26)}return s};
+function sheetXML(cols,rows){
+  const cell=(v,t,ref)=>{if(v===''||v==null)return '';
+    if(t==='d'&&/^\d{4}-\d{2}-\d{2}$/.test(v)){const [y,m,d]=v.split('-').map(Number);return `<c r="${ref}" s="1"><v>${(Date.UTC(y,m-1,d)-Date.UTC(1899,11,30))/864e5}</v></c>`}
+    if((t==='m'||t==='n')&&isFinite(+v))return `<c r="${ref}"${t==='m'?' s="2"':''}><v>${+v}</v></c>`;
+    return `<c r="${ref}" t="inlineStr"><is><t xml:space="preserve">${xe(v)}</t></is></c>`};
+  const head=`<row r="1">${cols.map((c,i)=>`<c r="${colL(i)}1" t="inlineStr" s="3"><is><t>${xe(c[0])}</t></is></c>`).join('')}</row>`;
+  const body=rows.map((r,j)=>`<row r="${j+2}">${r.map((v,i)=>cell(v,cols[i][1],colL(i)+(j+2))).join('')}</row>`).join('');
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${cols.map((c,i)=>`<col min="${i+1}" max="${i+1}" width="${c[2]||14}" customWidth="1"/>`).join('')}</cols><sheetData>${head}${body}</sheetData></worksheet>`}
+function workbook(sheets){const ns='http://schemas.openxmlformats.org/',n=sheets.length;
+  const f=[['[Content_Types].xml',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="${ns}package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${sheets.map((s,i)=>`<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}</Types>`],
+    ['_rels/.rels',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="${ns}package/2006/relationships"><Relationship Id="rId1" Type="${ns}officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+    ['xl/workbook.xml',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="${ns}spreadsheetml/2006/main" xmlns:r="${ns}officeDocument/2006/relationships"><sheets>${sheets.map((s,i)=>`<sheet name="${xe(s[0])}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join('')}</sheets></workbook>`],
+    ['xl/_rels/workbook.xml.rels',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="${ns}package/2006/relationships">${sheets.map((s,i)=>`<Relationship Id="rId${i+1}" Type="${ns}officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i+1}.xml"/>`).join('')}<Relationship Id="rId${n+1}" Type="${ns}officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`],
+    ['xl/styles.xml',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="${ns}spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0.00\\ &quot;€&quot;"/></numFmts><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="14" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`]];
+  sheets.forEach((s,i)=>f.push([`xl/worksheets/sheet${i+1}.xml`,sheetXML(s[1],s[2])]));
+  return zipBlob(f,'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')}
+function backupBook(){const plate=id=>(carOf(id)||{}).plate||'',sum=(l,f)=>l.reduce((s,p)=>s+(f(p)?+p.amount||0:0),0);
+  const byDate=(a,b,k)=>String(a[k]||'').localeCompare(String(b[k]||''));
+  const rents=[...S.rentals].sort((a,b)=>byDate(a,b,'start')),pl=[];
+  rents.forEach(r=>pays(r).forEach(p=>pl.push([p.date||'',plate(r.carId),cname(r),+p.amount||0,p.paid?'Πληρώθηκε':(p.date&&p.date<today?'Καθυστερεί':'Εκκρεμεί')])));
+  pl.sort((a,b)=>String(a[0]).localeCompare(String(b[0])));
+  return workbook([
+    ['Αυτοκίνητα',[['Πινακίδα','s',12],['Μοντέλο','s',20],['Έτος','s',7],['Αρ. πλαισίου','s',20],['Επόμενο ΚΤΕΟ','d',13],['Λήξη ασφάλειας','d',14],['Ασφάλιστρο τον χρόνο','m',14],['Τέλη τον χρόνο','m',12],['Δόση τον μήνα','m',12],['Το έχω από','d',12],['Σημειώσεις','s',30]],
+      sortedCars().map(c=>[c.plate,c.model||'',c.year||'',c.vin||'',c.kteoNext||'',c.insExp||'',c.insCost,c.taxCost,c.instCost,c.since||'',c.note||''])],
+    ['Ενοικιάσεις',[['Πινακίδα','s',12],['Πελάτης','s',22],['Από','d',11],['Έως','d',11],['Ημέρες','n',8],['Τιμή ανά ημέρα','m',12],['Σύνολο','m',12],['Πληρώθηκε','m',12],['Εκκρεμεί','m',12],['Χλμ παράδοσης','n',12],['Χλμ επιστροφής','n',12],['Επιστράφηκε','d',12],['Ζημιά επιστροφής','s',26],['Σημειώσεις','s',30]],
+      rents.map(r=>{const ps=pays(r),x=r.returned||{};return [plate(r.carId),cname(r),r.start,r.end,chargeDays(r.start,r.end),r.rate,sum(ps,()=>1),sum(ps,p=>p.paid),sum(ps,p=>!p.paid),(r.handover&&r.handover.km)||r.kmOut,x.km,x.date||'',x.damage||'',r.note||'']})],
+    ['Πληρωμές',[['Ημερομηνία','d',12],['Πινακίδα','s',12],['Πελάτης','s',22],['Ποσό','m',12],['Κατάσταση','s',13]],pl],
+    ['Πελάτες',[['Ονοματεπώνυμο','s',24],['Τηλέφωνο','s',14],['Email','s',24],['Αρ. ταυτότητας','s',14],['ΑΦΜ','s',12],['Δίπλωμα','s',14],['Λήξη διπλώματος','d',14],['Διεύθυνση','s',30],['Σημειώσεις','s',30]],
+      [...S.customers].sort((a,b)=>String(a.name).localeCompare(String(b.name),'el')).map(k=>[k.name||'',k.phone||'',k.email||'',k.idNo||'',k.afm||'',k.license||'',k.licExp||'',k.address||'',k.note||''])],
+    ['Ιστορικό',[['Ημερομηνία','d',12],['Πινακίδα','s',12],['Είδος','s',12],['Χιλιόμετρα','n',12],['Κόστος','m',12],['Σημείωση','s',40]],
+      [...S.logs].sort((a,b)=>byDate(a,b,'date')).map(l=>[l.date||'',plate(l.carId),LT[l.type]||'Άλλο',l.km,l.cost,l.note||''])]])}
+{const b=document.createElement('button');b.type='button';b.id='bXls';b.className='ghost sm';b.textContent='Αντίγραφο σε Excel';b.title='Κατέβασε όλα τα στοιχεία σε αρχείο Excel';
+ document.querySelector('header .acts').prepend(b);
+ b.onclick=async()=>{const old=b.textContent;
+   try{await saveFile('Enoikiaseis_'+today+'.xlsx',backupBook(),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');b.textContent='Κατέβηκε ✓'}
+   catch(e){b.textContent=e&&e.code==='declined'?old:'Δεν κατέβηκε'}
+   setTimeout(()=>{b.textContent=old},2500)}}
 
 /* ---------- navigation ---------- */
 $('bNew').onclick=()=>openRental(null);$('bNew2').onclick=()=>openRental(null);
@@ -524,11 +662,12 @@ $('lForgot').onclick=async()=>{const e=$('lEmail').value.trim();if(!e){$('lMsg')
 $('fLogin').addEventListener('submit',async e=>{e.preventDefault();
   if(recovering){const pw=$('lPass').value;if(pw.length<6){$('lMsg').textContent='Τουλάχιστον 6 χαρακτήρες.';return}
     const {error}=await SB.auth.updateUser({password:pw});if(error){$('lMsg').textContent='Δεν άλλαξε ο κωδικός. Δοκίμασε ξανά.';return}
-    recovering=false;$('lEmail').parentElement.hidden=false;$('lMode').hidden=$('lForgot').hidden=false;$('lBtn').textContent='Σύνδεση';const {data}=await SB.auth.getSession();if(data.session){USER=data.session.user;showLogin(false);loadAll()}return}const em=$('lEmail').value.trim(),pw=$('lPass').value;$('lMsg').style.color='';
+    recovering=false;$('lEmail').parentElement.hidden=false;$('lForgot').hidden=false;$('lBtn').textContent='Σύνδεση';const {data}=await SB.auth.getSession();if(data.session){USER=data.session.user;showLogin(false);loadAll()}return}const em=$('lEmail').value.trim(),pw=$('lPass').value;$('lMsg').style.color='';
   if(!em||pw.length<6){$('lMsg').textContent='Γράψε email και κωδικό τουλάχιστον 6 χαρακτήρων.';return}
   $('lBtn').disabled=true;const r=signup?await SB.auth.signUp({email:em,password:pw}):await SB.auth.signInWithPassword({email:em,password:pw});$('lBtn').disabled=false;
   if(r.error){const m=String(r.error.message||'');$('lMsg').textContent=/Invalid login/i.test(m)?'Λάθος email ή κωδικός.':/not allowed|disabled/i.test(m)?'Η δημιουργία νέων λογαριασμών είναι κλειστή.':/confirm/i.test(m)?'Επιβεβαίωσε πρώτα το email σου από το μήνυμα που σου ήρθε.':'Κάτι πήγε στραβά: '+m;return}
   if(signup&&!r.data.session){$('lMsg').style.color='var(--blue)';$('lMsg').textContent='Σου στείλαμε email επιβεβαίωσης. Πάτα τον σύνδεσμο και μετά συνδέσου.';}});
+$('lMode').hidden=true;
 $('bOut').onclick=async()=>{await SB.auth.signOut()};
 SB.auth.onAuthStateChange((ev,session)=>{
   if(ev==='PASSWORD_RECOVERY'){recovering=true;showLogin(true);$('lSub').textContent='Γράψε νέο κωδικό';$('lBtn').textContent='Αποθήκευση νέου κωδικού';$('lEmail').parentElement.hidden=true;$('lMode').hidden=$('lForgot').hidden=true;return}
