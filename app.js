@@ -1,0 +1,467 @@
+{
+const MN=['Ιανουάριος','Φεβρουάριος','Μάρτιος','Απρίλιος','Μάιος','Ιούνιος','Ιούλιος','Αύγουστος','Σεπτέμβριος','Οκτώβριος','Νοέμβριος','Δεκέμβριος'];
+const MS=['Ιαν','Φεβ','Μαρ','Απρ','Μαΐ','Ιουν','Ιουλ','Αυγ','Σεπ','Οκτ','Νοε','Δεκ'];
+const WD=['Κ','Δ','Τ','Τ','Π','Π','Σ'];
+const LT={service:'Service',tyres:'Λάστιχα',damage:'Ζημιά',kteo:'ΚΤΕΟ',insurance:'Ασφάλεια',other:'Άλλο'};
+const LS='car-rentals-v2',COLS=['cars','rentals','customers','logs'];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const eur=new Intl.NumberFormat('el-GR',{style:'currency',currency:'EUR',maximumFractionDigits:2});
+const money=v=>eur.format(+v||0);
+const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const pd=s=>{const [y,m,d]=String(s).split('-').map(Number);return new Date(y,(m||1)-1,d||1)};
+const fd=s=>{if(!s)return '';const d=pd(s);return d.getDate()+' '+MS[d.getMonth()]};
+const fdy=s=>{if(!s)return '';const d=pd(s);return d.getDate()+' '+MS[d.getMonth()]+' '+d.getFullYear()};
+const span=(a,b)=>Math.round((pd(b)-pd(a))/864e5)+1;
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const today=iso(new Date());
+let S={cars:[],rentals:[],customers:[],logs:[]},A=null,Y=new Date().getFullYear(),M=new Date().getMonth(),view='imerologio',selCar=null;
+const ED={r:null,k:null,l:null,c:null};
+const FS={h:{files:[],added:[],removed:[],saved:false},x:{files:[],added:[],removed:[],saved:false},k:{files:[],added:[],removed:[],saved:false},l:{files:[],added:[],removed:[],saved:false},c:{files:[],added:[],removed:[],saved:false}};
+const soon=iso(new Date(new Date().getFullYear(),new Date().getMonth(),new Date().getDate()+30));
+const expTxt=f=>!f.exp?'':(f.exp<today?', έληξε '+fdy(f.exp):', λήγει '+fdy(f.exp));
+const expWarn=c=>files(c).filter(f=>f.exp&&f.exp<=soon).sort((a,b)=>a.exp.localeCompare(b.exp));
+let onCustSaved=null,scrolled=false,mode='grid',selDay=null;
+try{mode=localStorage.getItem('cr-mode')||'grid'}catch(e){}
+
+function loadLocal(){try{const v=JSON.parse(localStorage.getItem(LS)||'null');if(v)COLS.forEach(k=>{if(Array.isArray(v[k]))S[k]=v[k]})}catch(e){}}
+function saveLocal(){try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
+function setSync(t,bad){const p=$('sync');p.textContent=t;p.className='sync'+(bad?' bad':'')}
+async function put(kind,obj){obj=Object.assign({},obj);const a=S[kind],i=a.findIndex(x=>x.id===obj.id);if(i>=0)a[i]=obj;else a.push(obj);render();
+  const {error}=await SB.from('items').upsert({id:obj.id,kind,data:obj,updated_at:new Date().toISOString()});if(error)setSync('Η αποθήκευση απέτυχε. Έλεγξε τη σύνδεση στο ίντερνετ και δοκίμασε ξανά.',1);else setSync(OKMSG)}
+async function del(kind,id){S[kind]=S[kind].filter(x=>x.id!==id);render();
+  const {error}=await SB.from('items').delete().eq('id',id);if(error)setSync('Η διαγραφή απέτυχε. Δοκίμασε ξανά.',1)}
+function docsOf(sn){const arr=(sn&&sn.docs)||sn||[];return Array.from(arr).map(d=>{const v=typeof d.data==='function'?d.data():(d.data||d);return Object.assign({},v,{id:v.id||d.id})})}
+
+const carOf=id=>S.cars.find(c=>c.id===id);
+const custOf=id=>S.customers.find(c=>c.id===id);
+const cname=r=>{const c=r.customerId&&custOf(r.customerId);return (c&&c.name)||r.customer||'Χωρίς όνομα'};
+const plateHTML=c=>`<span class="plate"><i>GR</i><span>${esc(c?c.plate:'?')}</span></span>`;
+const pays=r=>Array.isArray(r.payments)?r.payments:[];
+const files=x=>Array.isArray(x.files)?x.files:[];
+const URLS={};const furl=f=>URLS[f.id]||'#';
+const sortedCars=()=>[...S.cars].sort((a,b)=>String(a.plate).localeCompare(String(b.plate),'el'));
+function bounds(){return {ms:iso(new Date(Y,M,1)),me:iso(new Date(Y,M+1,0)),n:new Date(Y,M+1,0).getDate()}}
+const unpaidOf=list=>list.reduce((s,r)=>s+pays(r).filter(p=>!p.paid&&p.date&&p.date<=today).reduce((a,p)=>a+(+p.amount||0),0),0);
+
+function render(){
+  renderAlerts();
+  document.querySelectorAll('.tabs a,.bnav a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+view));
+  $('vCal').hidden=$('calhead').hidden=view!=='imerologio';$('vCars').hidden=view!=='autokinita';$('vCust').hidden=view!=='pelates';
+  if(view==='imerologio')renderCal();else if(view==='autokinita')renderCars();else renderCust();
+}
+
+function renderAlerts(){
+  const day=n=>iso(new Date(new Date().getFullYear(),new Date().getMonth(),new Date().getDate()+n));
+  const items=[];
+  sortedCars().forEach(c=>{
+    const add=(what,d,win)=>{if(d&&d<=day(win))items.push({c,what,d})};
+    add('ΚΤΕΟ',c.kteoNext,45);add('Ασφάλεια',c.insExp,30);
+    files(c).forEach(f=>{if(f.exp&&!['ΚΤΕΟ','Ασφάλεια'].includes(f.kind))add(f.kind,f.exp,30)});
+  });
+  items.sort((a,b)=>a.d.localeCompare(b.d));
+  const dueSoon=[];S.rentals.filter(r=>carOf(r.carId)).forEach(r=>pays(r).forEach((p,i)=>{if(!p.paid&&p.date&&p.date<=day(3))dueSoon.push({r,p,i})}));
+  dueSoon.sort((a,b)=>a.p.date.localeCompare(b.p.date));
+  const back=S.rentals.filter(r=>!r.returned&&r.end<=today&&r.end>=day(-60)&&carOf(r.carId)).sort((a,b)=>a.end.localeCompare(b.end));
+  const pick=S.rentals.filter(r=>!r.handover&&!r.returned&&r.start<=day(1)&&r.start>=day(-3)&&r.end>=today&&carOf(r.carId)).sort((a,b)=>a.start.localeCompare(b.start));
+  $('alerts').hidden=!items.length&&!back.length&&!dueSoon.length&&!pick.length;
+  $('alerts').innerHTML=items.map(x=>{const n=span(today,x.d)-1;
+    const when=n<0?'έληξε στις '+fdy(x.d):n===0?'λήγει σήμερα':'λήγει σε '+n+(n===1?' ημέρα':' ημέρες')+', στις '+fdy(x.d);
+    return `<div class="al">${plateHTML(x.c)}<span><b>${esc(x.what)}</b> ${when}</span><button class="ghost sm" data-editcar="${esc(x.c.id)}">Άνοιγμα</button></div>`}).join('')+
+    pick.map(r=>`<div class="al" style="border-color:var(--blue);background:color-mix(in srgb,var(--blue) 8%,var(--bg))">${plateHTML(carOf(r.carId))}<span><b>Παράδοση</b> ${r.start===today?'σήμερα':r.start>today?'αύριο':'από '+fdy(r.start)} σε ${esc(cname(r))}</span><button class="pri sm" data-hand="${esc(r.id)}">Παράδοση</button></div>`).join('')+
+    dueSoon.map(x=>{const n=span(today,x.p.date)-1,c=carOf(x.r.carId);
+      const when=n<0?'καθυστερεί από '+fdy(x.p.date):n===0?'σήμερα':'σε '+n+(n===1?' ημέρα':' ημέρες')+', στις '+fdy(x.p.date);
+      return `<div class="al" style="${n<0?'':'border-color:var(--blue);background:color-mix(in srgb,var(--blue) 8%,var(--bg))'}">${plateHTML(c)}<span><b>Πληρωμή ${money(x.p.amount)}</b> από ${esc(cname(x.r))}, ${when}</span><button class="ghost sm" data-r="${esc(x.r.id)}">Άνοιγμα</button><button class="pri sm" data-t="${esc(x.r.id)}" data-i="${x.i}">Πληρώθηκα</button></div>`}).join('')+
+    back.map(r=>`<div class="al" style="border-color:var(--blue);background:color-mix(in srgb,var(--blue) 8%,var(--bg))">${plateHTML(carOf(r.carId))}<span><b>Επιστροφή</b> ${r.end===today?'σήμερα':'από '+fdy(r.end)} από ${esc(cname(r))}, δεν έχει γίνει αποχρέωση</span><button class="pri sm" data-ret="${esc(r.id)}">Αποχρέωση</button></div>`).join('');
+}
+function renderCal(){
+  const {ms,me,n}=bounds();
+  $('mname').textContent=MN[M]+' '+Y;
+  const cars=sortedCars(),live=S.rentals.filter(r=>carOf(r.carId)),inM=live.filter(r=>r.start<=me&&r.end>=ms);
+  let got=0,wait=0,late=0,used=0;const plist=[],old=[];
+  live.forEach(r=>pays(r).forEach((p,i)=>{if(!p.date)return;
+    if(p.date>=ms&&p.date<=me){plist.push({r,p,i});if(p.paid)got+=+p.amount||0;else wait+=+p.amount||0}
+    else if(!p.paid&&p.date<ms)old.push({r,p,i});
+    if(!p.paid&&p.date<today)late+=+p.amount||0}));
+  inM.forEach(r=>{used+=span(r.start>ms?r.start:ms,r.end<me?r.end:me)});
+  const occ=cars.length?Math.round(used/(cars.length*n)*100):0;
+  $('kpis').innerHTML=[['blue',money(got),'Πληρώθηκα αυτόν τον μήνα'],['',money(wait),'Περιμένω ακόμα'],['red',money(late),'Καθυστερούν συνολικά'],['',occ+'%','Πληρότητα στόλου']]
+    .map(k=>`<div class="kpi ${k[0]}"><b>${k[1]}</b><span>${k[2]}</span></div>`).join('');
+  document.querySelectorAll('.seg button').forEach(b=>b.classList.toggle('on',b.dataset.mode===mode));
+  $('mgSec').hidden=mode!=='grid';$('tlSec').hidden=mode==='grid';
+  if(mode==='grid')renderGrid(live);
+  const tl=$('tl');tl.style.setProperty('--n',n);
+  if(!cars.length){tl.innerHTML=`<div class="empty">Δεν έχεις προσθέσει ακόμα αυτοκίνητα.<br><button class="pri" id="firstCar">Πρόσθεσε το πρώτο αυτοκίνητο</button></div>`;$('firstCar').onclick=()=>openCar(null)}
+  else{
+    const days=Array.from({length:n},(_,i)=>{const d=new Date(Y,M,i+1);return {i,we:d.getDay()===0||d.getDay()===6,now:iso(d)===today,w:WD[d.getDay()]}});
+    let h=`<div class="trow head"><div class="lab"></div>${days.map(d=>`<div class="day${d.we?' we':''}${d.now?' now':''}" style="grid-column:${d.i+2}"><span>${d.w}</span><span>${d.i+1}</span></div>`).join('')}</div>`;
+    h+=cars.map(c=>{
+      const bars=inM.filter(r=>r.carId===c.id).map(r=>{const s=r.start>ms?r.start:ms,e=r.end<me?r.end:me,due=pays(r).some(p=>!p.paid&&p.date&&p.date<today);
+        return `<button class="bar${r.start<ms?' cl':''}${r.end>me?' cr':''}${due?' due':''}" data-r="${esc(r.id)}" style="grid-column:${pd(s).getDate()+1}/${pd(e).getDate()+2}" title="${esc(cname(r)+', '+fd(r.start)+' έως '+fd(r.end))}">${esc(cname(r))}</button>`}).join('');
+      const coins=live.filter(r=>r.carId===c.id).flatMap(r=>pays(r).filter(p=>p.date&&p.date>=ms&&p.date<=me).map(p=>
+        `<button class="coin${p.paid?'':' pend'}" data-r="${esc(r.id)}" style="grid-column:${pd(p.date).getDate()+1}" title="${esc((p.paid?'Πληρώθηκα ':'Περιμένω ')+money(p.amount)+' στις '+fd(p.date))}" aria-label="Πληρωμή ${esc(money(p.amount))}"></button>`)).join('');
+      const marks=S.logs.filter(l=>l.carId===c.id&&l.date>=ms&&l.date<=me).map(l=>
+        `<button class="mark${l.type==='damage'?' damage':''}" data-l="${esc(l.id)}" style="grid-column:${pd(l.date).getDate()+1}" title="${esc((LT[l.type]||'')+' '+fd(l.date)+(l.note?': '+l.note:''))}" aria-label="${esc(LT[l.type]||'Καταχώριση')}"></button>`).join('');
+      return `<div class="trow"><div class="lab">${plateHTML(c)}<small>${esc(c.model||'')}</small></div>${days.map(d=>`<div class="cell${d.we?' we':''}${d.now?' now':''}" style="grid-column:${d.i+2}"></div>`).join('')}${bars}${coins}${marks}</div>`}).join('');
+    tl.innerHTML=h;
+    if(mode!=='grid'&&!scrolled&&today.slice(0,7)===ms.slice(0,7)){scrolled=true;const sc=tl.parentElement;sc.scrollLeft=Math.max(0,(new Date().getDate()-4)*(sc.scrollWidth-150)/n)}
+  }
+  const pItem=x=>{const c=carOf(x.r.carId),lt=!x.p.paid&&x.p.date<today;
+    return `<div class="item"><span class="dt${lt?' late':''}">${fd(x.p.date)}</span><button class="who" data-r="${esc(x.r.id)}">${esc(cname(x.r))}<small>${esc(c.plate)}${lt?', καθυστερεί':''}</small></button><span class="amt">${money(x.p.amount)}</span><button class="tog ${x.p.paid?'paid':'pend'}" data-t="${esc(x.r.id)}" data-i="${x.i}">${x.p.paid?'Πληρώθηκα ✓':'Πληρώθηκα;'}</button></div>`};
+  plist.sort((a,b)=>a.p.date.localeCompare(b.p.date));old.sort((a,b)=>a.p.date.localeCompare(b.p.date));
+  $('pays').innerHTML=(old.length?`<h4>Από προηγούμενους μήνες, ακόμα απλήρωτα</h4>${old.map(pItem).join('')}<h4 style="color:var(--mut)">Αυτόν τον μήνα</h4>`:'')+
+    (plist.length?plist.map(pItem).join(''):'<p class="none">Δεν υπάρχουν πληρωμές αυτόν τον μήνα.</p>');
+  inM.sort((a,b)=>a.start.localeCompare(b.start));
+  $('rents').innerHTML=inM.length?inM.map(rentItem).join(''):'<p class="none">Καμία ενοικίαση αυτόν τον μήνα.</p>';
+}
+const PAL=['#2347d6','#b03a7a','#0d7a6e','#b4580f','#5b45c2','#1b6f96','#8a4f2a','#9a2f2f'];
+const carColor=id=>{const i=sortedCars().findIndex(c=>c.id===id);return PAL[(i<0?0:i)%PAL.length]};
+function renderGrid(live){
+  const {me}=bounds(),first=new Date(Y,M,1),off=(first.getDay()+6)%7;let cur=new Date(Y,M,1-off),out='';
+  if(!S.cars.length){$('mgrid').innerHTML=`<div class="empty">Δεν έχεις προσθέσει ακόμα αυτοκίνητα.<br><button class="pri" id="firstCar2">Πρόσθεσε το πρώτο αυτοκίνητο</button></div>`;$('firstCar2').onclick=()=>openCar(null);return}
+  while(iso(cur)<=me){
+    const days=Array.from({length:7},(_,i)=>{const d=new Date(cur.getFullYear(),cur.getMonth(),cur.getDate()+i);return {v:iso(d),d,out:d.getMonth()!==M,we:i>4}});
+    const ws=days[0].v,we=days[6].v,col=v=>days.findIndex(x=>x.v===v);
+    const segs=live.filter(r=>r.start<=we&&r.end>=ws).map(r=>({r,s:col(r.start<ws?ws:r.start),e:col(r.end>we?we:r.end)})).sort((a,b)=>a.s-b.s||(b.e-b.s)-(a.e-a.s));
+    const lanes=[];segs.forEach(g=>{let l=lanes.findIndex(x=>x<g.s);if(l<0){l=lanes.length;lanes.push(g.e)}else lanes[l]=g.e;g.l=l});
+    const bg=days.map(x=>`<button class="dc${x.out?' out':x.we?' we':''}${x.v===today?' now':''}" data-day="${x.v}" aria-label="Νέα ενοικίαση από ${fdy(x.v)}"></button>`).join('');
+    const hd=days.map((x,i)=>{
+      const ps=live.flatMap(r=>pays(r).filter(p=>p.date===x.v).map(p=>`<button class="pm${p.paid?'':' pend'}" data-r="${esc(r.id)}" title="${esc((p.paid?'Πληρώθηκα ':'Περιμένω ')+money(p.amount)+' από '+cname(r))}">${esc(Math.round(+p.amount||0))} €</button>`)).join('');
+      const ls=S.logs.filter(l=>l.date===x.v&&carOf(l.carId)).map(l=>`<button class="mark${l.type==='damage'?' damage':''}" data-l="${esc(l.id)}" title="${esc(carOf(l.carId).plate+', '+(LT[l.type]||'')+(l.note?': '+l.note:''))}" aria-label="${esc(LT[l.type]||'Καταχώριση')}"></button>`).join('');
+      return `<div class="dn${x.out?' out':''}${x.v===today?' now':''}" style="grid-column:${i+1}"><b>${x.d.getDate()}</b>${ps}${ls}</div>`}).join('');
+    const ev=segs.map(g=>{const c=carOf(g.r.carId),due=pays(g.r).some(p=>!p.paid&&p.date&&p.date<today);
+      return `<button class="ev${g.r.start<ws?' cl':''}${g.r.end>we?' cr':''}${due?' due':''}" data-r="${esc(g.r.id)}" style="grid-row:${g.l+2};grid-column:${g.s+1}/${g.e+2};background:${carColor(c.id)}" title="${esc(c.plate+', '+cname(g.r)+', '+fd(g.r.start)+' έως '+fd(g.r.end))}">${g.r.returned?'✓ ':''}${esc(c.plate)} <em>${esc(cname(g.r))}</em></button>`}).join('');
+    out+=`<div class="wk"><div class="wbg">${bg}</div><div class="wfg">${hd}${ev}</div></div>`;
+    cur=new Date(cur.getFullYear(),cur.getMonth(),cur.getDate()+7);
+  }
+  $('mgrid').innerHTML=out;
+  const mob=matchMedia('(max-width:700px)').matches;
+  if(mob&&(!selDay||selDay.slice(0,7)!==iso(new Date(Y,M,1)).slice(0,7)))selDay=today.slice(0,7)===iso(new Date(Y,M,1)).slice(0,7)?today:iso(new Date(Y,M,1));
+  if(!mob){$('dayP').innerHTML='';return}
+  document.querySelectorAll('.dc').forEach(b=>b.classList.toggle('sel',b.dataset.day===selDay));
+  const d=selDay,on=live.filter(r=>r.start<=d&&r.end>=d),lines=[];
+  on.forEach(r=>{const c=carOf(r.carId),tag=r.start===d?'<span class="tag">Παραλαβή</span>':r.end===d?'<span class="tag out">Επιστροφή</span>':'';
+    lines.push(`<div class="ln">${plateHTML(c)}<button class="who" data-r="${esc(r.id)}" style="flex:1">${esc(cname(r))}<small>${fd(r.start)} έως ${fd(r.end)}</small></button>${tag}</div>`)});
+  live.forEach(r=>pays(r).forEach((p,i)=>{if(p.date===d)lines.push(`<div class="ln"><span style="flex:1">Πληρωμή <b>${money(p.amount)}</b> από ${esc(cname(r))}</span><button class="tog ${p.paid?'paid':'pend'}" data-t="${esc(r.id)}" data-i="${i}">${p.paid?'Πληρώθηκα ✓':'Πληρώθηκα;'}</button></div>`)}));
+  S.logs.filter(l=>l.date===d&&carOf(l.carId)).forEach(l=>lines.push(`<div class="ln">${plateHTML(carOf(l.carId))}<button class="who" data-l="${esc(l.id)}" style="flex:1">${esc(LT[l.type]||'')}<small>${esc(l.note||'')}</small></button></div>`));
+  const free=sortedCars().filter(c=>!on.some(r=>r.carId===c.id));
+  $('dayP').innerHTML=`<div class="dayp"><h3>${fdy(d)}</h3>${lines.join('')||'<p class="none">Τίποτα προγραμματισμένο.</p>'}<p class="sub">${free.length?'Ελεύθερα: '+free.map(c=>esc(c.plate)).join(', '):'Όλα τα αυτοκίνητα είναι νοικιασμένα.'}</p>${free.length?`<button class="pri" data-newday="${d}">Νέα ενοικίαση από ${fd(d)}</button>`:''}</div>`;
+}
+const chargeDays=(s,e)=>Math.max(1,span(s,e)-1);
+function rentItem(r){const c=carOf(r.carId),tot=pays(r).reduce((s,p)=>s+(+p.amount||0),0),d=chargeDays(r.start,r.end);
+  return `<div class="item r"><button class="who" data-r="${esc(r.id)}">${plateHTML(c)} ${esc(cname(r))}<small>${fdy(r.start)} έως ${fdy(r.end)}, ${d} ${d===1?'ημέρα':'ημέρες'}</small></button><span class="amt">${money(tot)}</span></div>`}
+
+function renderCars(){
+  const cars=sortedCars();whoHad();
+  if(!cars.length){$('carGrid').innerHTML='<p class="none">Δεν έχεις προσθέσει ακόμα αυτοκίνητα.</p>';$('carDet').innerHTML='';return}
+  if(!selCar||!carOf(selCar))selCar=cars[0].id;
+  $('carGrid').innerHTML=cars.map(c=>{
+    const now=S.rentals.find(r=>r.carId===c.id&&!r.returned&&r.start<=today&&(r.end>=today||!r.returned&&r.end>=iso(new Date(Date.now()-60*864e5))));
+    const next=S.rentals.filter(r=>r.carId===c.id&&r.start>today).sort((a,b)=>a.start.localeCompare(b.start))[0];
+    const lastSrv=S.logs.filter(l=>l.carId===c.id&&l.type==='service').sort((a,b)=>b.date.localeCompare(a.date))[0];
+    return `<button class="card${c.id===selCar?' on':''}" data-car="${esc(c.id)}">${plateHTML(c)}<span>${esc(c.model||'')}${c.year?' ('+esc(c.year)+')':''}</span>
+      ${now&&!now.returned?`<span class="row"><span class="st busy" style="flex:1">Νοικιασμένο σε ${esc(cname(now))} έως ${fd(now.end)}</span>${now.handover?`<span class="pri sm" style="display:inline-flex;align-items:center;border-radius:10px;padding:0 12px;min-height:36px" data-ret="${esc(now.id)}">Αποχρέωση</span>`:`<span class="pri sm" style="display:inline-flex;align-items:center;border-radius:10px;padding:0 12px;min-height:36px" data-hand="${esc(now.id)}">Παράδοση</span>`}</span>`:''}<span class="st${now?' busy':''}"${now&&!now.returned?' hidden':''}>${now?'Νοικιασμένο σε '+esc(cname(now))+' έως '+fd(now.end):'Διαθέσιμο'+(next?', επόμενη '+fd(next.start):'')}</span>
+      ${c.kteoNext?`<small${c.kteoNext<=soon?' class="warn"':''}>ΚΤΕΟ ${c.kteoNext<today?'έληξε':'έως'} ${fdy(c.kteoNext)}</small>`:''}
+      ${expWarn(c).filter(f=>f.kind!=='ΚΤΕΟ').length?`<small class="warn">${esc(expWarn(c).filter(f=>f.kind!=='ΚΤΕΟ').map(f=>f.kind+(f.exp<today?' έληξε':' λήγει '+fd(f.exp))).join(', '))}</small>`:''}
+      <small>${lastSrv?'Τελευταίο service '+fdy(lastSrv.date)+(lastSrv.km?', '+esc(Number(lastSrv.km).toLocaleString('el-GR'))+' χλμ':''):'Δεν έχει καταγραφεί service'}</small></button>`}).join('');
+  const c=carOf(selCar),logs=S.logs.filter(l=>l.carId===c.id).sort((a,b)=>b.date.localeCompare(a.date));
+  const rents=S.rentals.filter(r=>r.carId===c.id).sort((a,b)=>b.start.localeCompare(a.start));
+  const yr=String(new Date().getFullYear()),cost=logs.filter(l=>l.date.startsWith(yr)).reduce((s,l)=>s+(+l.cost||0),0);
+  const inc=rents.reduce((s,r)=>s+pays(r).filter(p=>p.paid&&p.date&&p.date.startsWith(yr)).reduce((a,p)=>a+(+p.amount||0),0),0);
+  const km=logs.reduce((m,l)=>Math.max(m,+l.km||0),0);
+  $('carDet').innerHTML=`<div class="det"><div class="hrow"><h3>${plateHTML(c)} ${esc(c.model||'')}</h3><div class="acts"><button class="pri" data-newlog="${esc(c.id)}">Νέα καταχώριση</button><button class="ghost" data-editcar="${esc(c.id)}">Στοιχεία αυτοκινήτου</button></div></div>
+    <p class="sub">Φέτος: έσοδα ${money(inc)}, έξοδα ${money(cost)}${km?', τελευταία χιλιόμετρα '+km.toLocaleString('el-GR'):''}${c.vin?', πλαίσιο '+esc(c.vin):''}</p>
+    ${c.note?`<p class="sub" style="white-space:pre-wrap">${esc(c.note)}</p>`:''}
+    <div><h3 style="margin-bottom:6px">Έγγραφα</h3>${files(c).length?`<div class="files">${files(c).map(f=>`<div class="f" style="grid-template-columns:48px minmax(0,1fr)">${/^image\//.test(f.type||'')?`<img src="${esc(furl(f))}" alt="">`:'<span class="pdf">PDF</span>'}<span><a href="${esc(furl(f))}" target="_blank" rel="noopener">${esc(f.kind||f.name||'Έγγραφο')}</a><small${f.exp&&f.exp<=soon?' class="warn"':''}>${esc(f.name||'')}${esc(expTxt(f))}</small></span></div>`).join('')}</div>`:`<p class="none">Δεν έχεις ανεβάσει έγγραφα. Πάτα «Στοιχεία αυτοκινήτου» για άδεια, ασφάλεια, τέλη.</p>`}</div>
+    <div class="dgrid"><div><h3>Ιστορικό</h3>${logs.length?logs.map(l=>{const r=l.rentalId&&S.rentals.find(x=>x.id===l.rentalId);
+      return `<button class="log" data-l="${esc(l.id)}"><span class="dt">${fdy(l.date)}</span><span><span class="chip ${esc(l.type)}">${esc(LT[l.type]||'Άλλο')}</span>${files(l).length?`<span class="clip">${files(l).length} ${files(l).length===1?'αρχείο':'αρχεία'}</span>`:''}${l.note?`<p>${esc(l.note)}</p>`:''}${r?`<p>Ενοικίαση: ${esc(cname(r))}, ${fd(r.start)} έως ${fd(r.end)}</p>`:''}</span><span class="amt">${l.cost?money(l.cost):''}${l.km?`<small style="display:block;color:var(--mut);font-weight:400">${(+l.km).toLocaleString('el-GR')} χλμ</small>`:''}</span></button>`}).join(''):'<p class="none">Καμία καταχώριση ακόμα. Γράψε εδώ service, λάστιχα, ζημιές, ΚΤΕΟ.</p>'}</div>
+    <div><h3>Ενοικιάσεις</h3>${rents.length?rents.map(rentItem).join(''):'<p class="none">Καμία ενοικίαση ακόμα.</p>'}</div></div></div>`;
+}
+
+function whoHad(){
+  const sel=$('wCar'),cur=sel.value;sel.innerHTML=sortedCars().map(c=>`<option value="${esc(c.id)}">${esc(c.plate)}${c.model?' '+esc(c.model):''}</option>`).join('');if(cur&&carOf(cur))sel.value=cur;
+  const d=$('wDate').value,t=$('wTime').value,out=$('wRes');
+  if(!sel.value||!d){out.innerHTML='';return}
+  let rs=S.rentals.filter(r=>r.carId===sel.value&&r.start<=d&&(r.returned?r.returned.date:r.end)>=d);
+  if(t&&rs.length>1){rs=rs.filter(r=>{const st=r.start===d&&r.handover&&r.handover.time,en=r.returned&&r.returned.date===d&&r.returned.time;return !(st&&r.handover.time>t)&&!(en&&r.returned.time<t)})}
+  if(!rs.length){out.innerHTML=`<p class="none" style="color:var(--ink)">Στις ${fdy(d)}${t?' '+esc(t):''} το αυτοκίνητο <b>δεν ήταν νοικιασμένο</b>.</p>`;return}
+  out.innerHTML=(rs.length>1?'<p class="sub red">Εκείνη τη μέρα το είχαν δύο πελάτες. Βάλε ώρα για να βρεις ποιος.</p>':'')+rs.map(r=>{const k=r.customerId&&custOf(r.customerId)||{},h=r.handover,x=r.returned;
+    const rows=[['Τηλέφωνο',k.phone],['Ταυτότητα',k.idNo],['Δίπλωμα',k.license],['ΑΦΜ',k.afm],['Διεύθυνση',k.address],['Παραλαβή',h?fdy(h.date)+(h.time?' '+h.time:''):fdy(r.start)+' (προγραμματισμένη)'],['Επιστροφή',x?fdy(x.date)+(x.time?' '+x.time:''):fdy(r.end)+' (προγραμματισμένη)']].filter(v=>v[1]);
+    let warn='';if(t){if(r.start===d&&h&&h.time&&h.time>t)warn='Προσοχή: παραλήφθηκε στις '+h.time+', μετά την ώρα που έψαξες.';if(x&&x.date===d&&x.time&&x.time<t)warn='Προσοχή: επιστράφηκε στις '+x.time+', πριν την ώρα που έψαξες.'}
+    return `<div class="wcard"><b style="font:700 20px Commissioner,sans-serif">${esc(cname(r))}</b><dl>${rows.map(v=>`<dt>${v[0]}</dt><dd>${esc(v[1])}</dd>`).join('')}</dl>${warn?`<p class="sub red">${esc(warn)}</p>`:''}<div class="row">${r.customerId?`<button class="pri sm" data-k="${esc(r.customerId)}">Καρτέλα πελάτη</button>`:''}<button class="ghost sm" data-r="${esc(r.id)}">Ενοικίαση</button></div></div>`}).join('');
+}
+['wCar','wDate','wTime'].forEach(id=>$(id).addEventListener('input',whoHad));
+function renderCust(){
+  const q=$('q').value.trim().toLowerCase();
+  const list=[...S.customers].filter(c=>!q||[c.name,c.phone,c.idNo,c.afm,c.email,c.license].some(v=>String(v||'').toLowerCase().includes(q))).sort((a,b)=>String(a.name).localeCompare(String(b.name),'el'));
+  $('custList').innerHTML=list.length?list.map(c=>{const rs=S.rentals.filter(r=>r.customerId===c.id),un=unpaidOf(rs);
+    const lic=c.licExp&&c.licExp<today;
+    return `<div class="cust"><button class="who" data-k="${esc(c.id)}">${esc(c.name||'Χωρίς όνομα')}<small>${esc([c.phone,c.idNo&&'ΑΔΤ '+c.idNo].filter(Boolean).join(', '))}${files(c).length?', '+files(c).length+' έγγραφα':''}${lic?' <span class="red">Το δίπλωμα έχει λήξει</span>':''}</small></button>
+      <span class="amt">${rs.length} ${rs.length===1?'ενοικίαση':'ενοικιάσεις'}${un?`<small class="red" style="display:block">χρωστά ${money(un)}</small>`:''}</span></div>`}).join(''):`<p class="none">${q?'Δεν βρέθηκε πελάτης.':'Δεν έχεις πελάτες ακόμα.'}</p>`;
+}
+
+document.addEventListener('click',e=>{
+  const g=s=>e.target.closest(s);let t;
+  if(t=g('[data-hand]')){const r=S.rentals.find(x=>x.id===t.dataset.hand);if(r)openHand(r);return}
+  if(t=g('[data-ret]')){const r=S.rentals.find(x=>x.id===t.dataset.ret);if(r)openReturn(r);return}
+  if(t=g('[data-t]')){const r=S.rentals.find(x=>x.id===t.dataset.t);if(!r)return;const ps=pays(r).map(p=>Object.assign({},p)),p=ps[+t.dataset.i];if(p){p.paid=!p.paid;put('rentals',Object.assign({},r,{payments:ps}))}return}
+  if(t=g('[data-r]')){const r=S.rentals.find(x=>x.id===t.dataset.r);if(r)openRental(r);return}
+  if(t=g('[data-l]')){const l=S.logs.find(x=>x.id===t.dataset.l);if(l)openLog(l);return}
+  if(t=g('[data-k]')){const k=custOf(t.dataset.k);if(k)openCust(k);return}
+  if(t=g('[data-car]')){selCar=t.dataset.car;renderCars();$('carDet').scrollIntoView({behavior:'smooth',block:'start'});return}
+  if(t=g('[data-newlog]')){openLog(null,t.dataset.newlog);return}
+  if(t=g('[data-editcar]')){openCar(carOf(t.dataset.editcar));return}
+  if(t=g('[data-day]')){if(matchMedia('(max-width:700px)').matches){selDay=t.dataset.day;renderGrid(S.rentals.filter(r=>carOf(r.carId)))}else openRental(null,t.dataset.day);return}
+  if(t=g('[data-newday]')){openRental(null,t.dataset.newday);return}
+  if(t=g('[data-mode]')){mode=t.dataset.mode;try{localStorage.setItem('cr-mode',mode)}catch(e){}render();return}
+  if(t=g('[data-close]'))t.closest('dialog').close();
+});
+
+/* two-step delete button */
+function armDel(b,label){b.textContent=label;b.dataset.sure=''}
+function sure(b){if(b.dataset.sure)return true;b.dataset.sure='1';b.textContent='Σίγουρα; Πάτα ξανά';return false}
+
+/* ---------- files ---------- */
+function filesUI(key,boxId){const st=FS[key],box=$(boxId);
+  box.innerHTML=st.files.length?st.files.map((f,i)=>{const img=/^image\//.test(f.type||'');
+    return `<div class="f">${img?`<img src="${esc(furl(f))}" alt="">`:'<span class="pdf">PDF</span>'}<span><a href="${esc(furl(f))}" target="_blank" rel="noopener">${esc(f.name||'Αρχείο')}</a><small${f.exp&&f.exp<=soon?' class="warn"':''}>${esc(f.kind||'')}${f.exp?esc(expTxt(f)):(f.date?', '+fdy(f.date):'')}</small></span><button type="button" class="x" data-fx="${i}" aria-label="Αφαίρεση αρχείου">×</button></div>`}).join(''):'<p class="none">Δεν υπάρχουν αρχεία.</p>';
+  box.querySelectorAll('[data-fx]').forEach(b=>b.onclick=()=>{const f=st.files.splice(+b.dataset.fx,1)[0];
+    if(f){if(st.added.includes(f.id)){st.added=st.added.filter(x=>x!==f.id);if(A)A.delete(f.id).catch(()=>{})}else st.removed.push(f.id)}filesUI(key,boxId)})}
+[['k','kKind','kFiles','kUpMsg'],['l','lKind','lFiles','lUpMsg'],['c','cKind','cFiles','cUpMsg'],['x','xKind','xFiles','xUpMsg'],['h','hKind','hFiles','hUpMsg']].forEach(([k,kind,box,msg])=>{
+  const up=$(box).parentElement.querySelector('.upbtn');if(!up)return;const l=document.createElement('label');l.className='upbtn cam';l.textContent='Κάμερα';
+  const i=document.createElement('input');i.type='file';i.accept='image/*';i.setAttribute('capture','environment');i.addEventListener('change',e=>doUpload(k,e.target,kind,box,msg));l.appendChild(i);up.before(l)});
+async function doUpload(key,input,kindSel,boxId,msgId){const st=FS[key],msg=$(msgId);
+  if(!A){msg.textContent='Το ανέβασμα αρχείων δεν είναι διαθέσιμο εδώ.';input.value='';return}
+  for(const file of [...input.files]){
+    if(file.size>20*1024*1024){msg.textContent='Το '+file.name+' είναι πάνω από 20 MB.';continue}
+    msg.style.color='var(--mut)';msg.textContent='Ανεβαίνει το '+file.name+'…';
+    try{const r=await A.upload(file);st.files.push({id:r.id,url:r.url,name:file.name,type:r.contentType||file.type,kind:$(kindSel).value,date:today,exp:kindSel==='cKind'?$('cExp').value:''});st.added.push(r.id);msg.textContent='';filesUI(key,boxId)}
+    catch(e){msg.style.color='';msg.textContent='Δεν ανέβηκε το '+file.name+'. Δοκίμασε ξανά.'}}
+  msg.style.color='';input.value=''}
+function startFiles(key,list,boxId){FS[key]={files:list.map(f=>Object.assign({},f)),added:[],removed:[],saved:false};filesUI(key,boxId)}
+function commitFiles(key){const st=FS[key];st.saved=true;if(A)st.removed.forEach(id=>A.delete(id).catch(()=>{}));return st.files}
+function dropFiles(key){const st=FS[key];if(!st.saved&&A)st.added.forEach(id=>A.delete(id).catch(()=>{}));st.added=[]}
+$('kUp').addEventListener('change',e=>doUpload('k',e.target,'kKind','kFiles','kUpMsg'));
+$('lUp').addEventListener('change',e=>doUpload('l',e.target,'lKind','lFiles','lUpMsg'));
+$('cUp').addEventListener('change',e=>doUpload('c',e.target,'cKind','cFiles','cUpMsg'));
+$('dC').addEventListener('close',()=>dropFiles('c'));
+$('dK').addEventListener('close',()=>dropFiles('k'));$('dL').addEventListener('close',()=>dropFiles('l'));
+
+/* ---------- rental ---------- */
+function payRow(p={}){const d=document.createElement('div');d.className='prow';
+  d.innerHTML=`<input type="date" aria-label="Ημερομηνία πληρωμής"><input type="number" step="0.01" min="0" inputmode="decimal" placeholder="Ποσό €" aria-label="Ποσό"><label class="chk"><input type="checkbox"> Πληρώθηκα</label><button type="button" class="x" aria-label="Αφαίρεση">×</button>`;
+  d.querySelector('input[type=date]').value=p.date||'';d.querySelector('input[type=number]').value=p.amount??'';d.querySelector('input[type=checkbox]').checked=!!p.paid;
+  d.querySelector('.x').onclick=()=>d.remove();$('rPays').appendChild(d)}
+function readPays(){return [...$('rPays').children].map(d=>{const a=d.querySelector('input[type=number]').value;return {date:d.querySelector('input[type=date]').value,amount:a===''?0:+a,paid:d.querySelector('input[type=checkbox]').checked}}).filter(p=>p.amount>0)}
+function custOptions(sel,val){sel.innerHTML='<option value="">Διάλεξε πελάτη</option>'+[...S.customers].sort((a,b)=>String(a.name).localeCompare(String(b.name),'el')).map(c=>`<option value="${esc(c.id)}">${esc(c.name||'Χωρίς όνομα')}${c.phone?' ('+esc(c.phone)+')':''}</option>`).join('');sel.value=val||''}
+function openRental(r,day){
+  if(!S.cars.length){openCar(null);$('cMsg').textContent='Πρόσθεσε πρώτα ένα αυτοκίνητο.';return}
+  ED.r=r||null;$('rMsg').textContent='';delete $('fR').dataset.ok;
+  $('dRt').textContent=r?'Επεξεργασία ενοικίασης':'Νέα ενοικίαση';
+  $('rCar').innerHTML=sortedCars().map(c=>`<option value="${esc(c.id)}">${esc(c.plate+(c.model?', '+c.model:''))}</option>`).join('');
+  const {ms}=bounds(),st=day||(today.slice(0,7)===ms.slice(0,7)?today:ms);
+  const free=sortedCars().find(c=>!S.rentals.some(x=>x.carId===c.id&&x.start<=st&&x.end>=st));
+  $('rCar').value=r?r.carId:(view==='autokinita'&&selCar)||(free||sortedCars()[0]).id;custOptions($('rCust'),r&&r.customerId);
+  $('rRate').value=r?r.rate||'':'';
+  $('rS').value=r?r.start:st;$('rE').value=r?r.end:st;$('rNote').value=r?r.note||'':'';$('rKmOut').value=r?r.kmOut||'':'';$('rFuelOut').value=r?r.fuelOut||'':'';
+  $('rReturn').hidden=!r||!!r.returned;$('rHandBtn').hidden=!r||!!r.handover||!!r.returned;$('rHand').innerHTML=r&&r.handover?handSummary(r,!r.returned):'';$('rRet').innerHTML=r&&r.returned?retSummary(r):'';
+  $('rPays').innerHTML='';(r&&pays(r).length?pays(r):[{date:r?r.end:st}]).forEach(payRow);rateHint();
+  const b=$('rDel');b.hidden=!r;armDel(b,'Διαγραφή');$('dR').showModal()}
+$('rE').addEventListener('change',()=>{const f=$('rPays').firstElementChild;if(!ED.r&&$('rPays').children.length===1&&f)f.querySelector('input[type=date]').value=$('rE').value});
+function rateHint(){const s=$('rS').value,e=$('rE').value,rt=+$('rRate').value||0;
+  if(!s||!e||e<s){$('rHint').textContent='';return}const d=chargeDays(s,e);
+  $('rHint').textContent=d+(d===1?' ημέρα':' ημέρες')+(rt?', σύνολο '+money(d*rt):'')}
+function applyRate(){rateHint();const s=$('rS').value,e=$('rE').value,rt=+$('rRate').value||0;
+  if(!rt||!s||!e||e<s||$('rPays').children.length!==1)return;$('rPays').querySelector('input[type=number]').value=Math.round(chargeDays(s,e)*rt*100)/100}
+['rS','rE','rRate'].forEach(id=>$(id).addEventListener('input',applyRate));
+$('addPay').onclick=()=>payRow({date:$('rE').value});
+$('monthly').onclick=()=>{const s=$('rS').value,e=$('rE').value;if(!s||!e||e<s){$('rMsg').textContent='Βάλε πρώτα σωστές ημερομηνίες.';return}
+  const first=$('rPays').querySelector('input[type=number]'),amt=first&&first.value!==''?+first.value:'',sd=pd(s),out=[];
+  for(let k=0;k<60;k++){const d=new Date(sd.getFullYear(),sd.getMonth()+k,1),last=new Date(d.getFullYear(),d.getMonth()+1,0).getDate();d.setDate(Math.min(sd.getDate(),last));const v=iso(d);if(v>e)break;out.push({date:v,amount:amt})}
+  $('rPays').innerHTML='';out.forEach(payRow);$('rMsg').textContent=''};
+$('rNewCust').onclick=()=>{onCustSaved=id=>{custOptions($('rCust'),id)};openCust(null)};
+const photoStrip=fl=>fl.length?`<div class="strip">${fl.map(f=>`<a href="${esc(furl(f))}" target="_blank" rel="noopener" title="${esc(f.name||'')}">${/^image\//.test(f.type||'')?`<img src="${esc(furl(f))}" alt="">`:'<span class="pdf">PDF</span>'}</a>`).join('')}</div>`:'';
+function handSummary(r,edit){const h=r.handover;
+  return `<fieldset><legend>Παράδοση ✓</legend><p class="sub" style="color:var(--ink)">Παραδόθηκε ${fdy(h.date)}${h.time?' στις '+esc(h.time):''}${h.km?', '+(+h.km).toLocaleString('el-GR')+' χλμ':''}${h.fuel?', καύσιμο '+esc(h.fuel):''}.</p><p class="sub">${h.damage?'Υπάρχουσες φθορές: '+esc(h.damage):'Χωρίς σημειωμένες φθορές'}. ${files(h).length} φωτογραφίες.</p>${photoStrip(files(h))}${edit?'<div class="row"><button type="button" class="ghost sm" id="rHandEdit">Αλλαγή παράδοσης</button></div>':''}</fieldset>`}
+let HR=null;
+function openHand(r){HR=r;const h=r.handover||{},c=carOf(r.carId),now=new Date();$('hMsg').textContent=$('hUpMsg').textContent='';
+  $('hInfo').textContent=(c?c.plate+', ':'')+cname(r)+', ενοικίαση '+fdy(r.start)+' έως '+fdy(r.end);
+  $('hDate').value=h.date||(r.start>today?r.start:today);$('hTime').value=h.time||String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0');
+  const lastKm=Math.max(0,...S.logs.filter(l=>l.carId===r.carId).map(l=>+l.km||0),...S.rentals.filter(x=>x.carId===r.carId&&x.returned).map(x=>+x.returned.km||0));
+  $('hKm').value=h.km||r.kmOut||'';$('hKm').placeholder=lastKm?'τελευταία '+lastKm.toLocaleString('el-GR'):'';
+  $('hFuel').value=h.fuel||r.fuelOut||'';
+  const prev=S.rentals.filter(x=>x.carId===r.carId&&x.returned&&!x.returned.ok&&x.id!==r.id).sort((a,b)=>b.returned.date.localeCompare(a.returned.date))[0];
+  $('hDmg').value=h.damage||'';$('hDmg').placeholder=prev?'Τελευταία ζημιά: '+prev.returned.damage:'π.χ. μικρή γρατζουνιά μπροστά δεξιά, βαθούλωμα πίσω πόρτα';
+  startFiles('h',files(h),'hFiles');document.querySelectorAll('[data-up]').forEach(x=>x.hidden=!A);$('dH').showModal()}
+$('hUp').addEventListener('change',e=>doUpload('h',e.target,'hKind','hFiles','hUpMsg'));
+$('dH').addEventListener('close',()=>dropFiles('h'));
+$('fH').addEventListener('submit',e=>{e.preventDefault();const r=HR;if(!r)return;
+  if(!$('hDate').value){$('hMsg').textContent='Βάλε ημερομηνία παράδοσης.';return}
+  if(A&&!FS.h.files.length&&!$('fH').dataset.ok){$('fH').dataset.ok='1';$('hMsg').textContent='Δεν ανέβασες φωτογραφίες. Χωρίς αυτές δεν αποδεικνύεις σε τι κατάσταση το παρέδωσες. Πάτα ξανά για να συνεχίσεις χωρίς.';return}
+  delete $('fH').dataset.ok;
+  const km=$('hKm').value===''?'':+$('hKm').value,h={date:$('hDate').value,time:$('hTime').value,km,fuel:$('hFuel').value,damage:$('hDmg').value.trim(),files:commitFiles('h')};
+  put('rentals',Object.assign({},r,{handover:h,kmOut:km,fuelOut:h.fuel}));$('dH').close();HR=null});
+$('dH').addEventListener('close',()=>{delete $('fH').dataset.ok});
+$('rHandBtn').onclick=()=>{const r=ED.r;$('dR').close();if(r)openHand(r)};
+$('rHand').addEventListener('click',e=>{if(e.target.id==='rHandEdit'){const r=ED.r;$('dR').close();if(r)openHand(r)}});
+function retSummary(r){const x=r.returned,km=x.km&&r.kmOut?x.km-r.kmOut:0;
+  return `<fieldset><legend>Αποχρέωση ✓</legend><p class="sub" style="color:var(--ink)">Επιστράφηκε ${fdy(x.date)}${x.time?' στις '+esc(x.time):''}${x.km?', '+(+x.km).toLocaleString('el-GR')+' χλμ':''}${km>0?' (έγραψε '+km.toLocaleString('el-GR')+' χλμ)':''}${x.fuel?', καύσιμο '+esc(x.fuel):''}.</p><p class="sub" style="color:${x.ok?'var(--mut)':'var(--red)'}">${x.ok?'Χωρίς ζημιές':'Ζημιά: '+esc(x.damage||'')}${x.note?'. '+esc(x.note):''}</p>${photoStrip(files(x).length?files(x):(S.logs.find(l=>l.rentalId===r.id&&l.type==='damage'&&l.date===x.date)||{files:[]}).files)}<div class="row"><button type="button" class="ghost sm" id="rUnret">Ακύρωση αποχρέωσης</button></div></fieldset>`}
+let XR=null;
+function openReturn(r){XR=r;$('xMsg').textContent=$('xUpMsg').textContent='';
+  const c=carOf(r.carId),now=new Date();
+  $('xInfo').textContent=(c?c.plate+', ':'')+cname(r)+', ενοικίαση '+fdy(r.start)+' έως '+fdy(r.end);
+  $('xHand').innerHTML=r.handover?handSummary(r,false).replace('<legend>Παράδοση ✓</legend>','<legend>Έτσι το παρέδωσες, σύγκρινε</legend>'):'<p class="sub red">Δεν έχει καταγραφεί παράδοση με φωτογραφίες για αυτή την ενοικίαση.</p>';
+  $('xDate').value=today;$('xTime').value=String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0');
+  $('xKm').value='';$('xFuel').value='';$('xDmg').value='';$('xExtra').value='';$('xNote').value='';
+  document.querySelector('[name=xOk][value=ok]').checked=true;$('xDmgBox').hidden=true;kmInfo();
+  startFiles('x',[],'xFiles');document.querySelectorAll('[data-up]').forEach(x=>x.hidden=!A);
+  const un=pays(r).filter(p=>!p.paid);
+  const plus7=v=>{const d=pd(v);d.setDate(d.getDate()+7);return iso(d)};
+  const fut=un.filter(p=>p.date>plus7(today));
+  $('xPay').innerHTML=(fut.length?`<label class="chk" style="margin-bottom:8px"><input type="checkbox" id="xCancel" checked> Ακύρωση των ${fut.length} ${fut.length===1?'πληρωμής':'πληρωμών'} μετά την επιστροφή (${money(fut.reduce((s,p)=>s+(+p.amount||0),0))})</label>`:'')+(un.filter(p=>p.date<=plus7(today)).length?`<fieldset><legend>Πληρωμές που εκκρεμούν</legend>${un.filter(p=>p.date<=plus7(today)).map(p=>`<label class="chk"><input type="checkbox" data-xp="${pays(r).indexOf(p)}"> Πληρώθηκα ${money(p.amount)} (${fd(p.date)})</label>`).join('')}</fieldset>`:'<p class="sub">'+(fut.length?'Δεν εκκρεμεί άλλη πληρωμή μέχρι σήμερα.':'Η ενοικίαση είναι εξοφλημένη.')+'</p>');
+  $('dX').showModal()}
+function kmInfo(){const k=+$('xKm').value,o=+(XR&&XR.kmOut)||0;$('xKmInfo').textContent=k&&o?(k>=o?'Έγραψε '+(k-o).toLocaleString('el-GR')+' χλμ':'Τα χιλιόμετρα είναι λιγότερα από την παράδοση ('+o.toLocaleString('el-GR')+')'):(o?'Χιλιόμετρα παράδοσης: '+o.toLocaleString('el-GR'):'')}
+$('xKm').addEventListener('input',kmInfo);
+document.querySelectorAll('[name=xOk]').forEach(x=>x.addEventListener('change',()=>{$('xDmgBox').hidden=document.querySelector('[name=xOk]:checked').value==='ok'}));
+$('xUp').addEventListener('change',e=>doUpload('x',e.target,'xKind','xFiles','xUpMsg'));
+$('dX').addEventListener('close',()=>dropFiles('x'));
+$('rReturn').onclick=()=>{const r=ED.r;$('dR').close();if(r)openReturn(r)};
+$('rRet').addEventListener('click',e=>{if(e.target.id!=='rUnret')return;const r=ED.r;if(!r)return;const o=Object.assign({},r);delete o.returned;put('rentals',o);ED.r=o;$('rRet').innerHTML='';$('rReturn').hidden=false});
+$('fX').addEventListener('submit',e=>{e.preventDefault();const r=XR;if(!r)return;
+  const d=$('xDate').value;if(!d){$('xMsg').textContent='Βάλε ημερομηνία επιστροφής.';return}
+  if(d<r.start){$('xMsg').textContent='Η επιστροφή είναι πριν την παραλαβή.';return}
+  const ok=document.querySelector('[name=xOk]:checked').value==='ok',dmg=$('xDmg').value.trim(),extra=$('xExtra').value===''?0:+$('xExtra').value;
+  if(!ok&&!dmg){$('xMsg').textContent='Γράψε τι ζημιά υπάρχει.';return}
+  const fl=commitFiles('x'),ps=pays(r).map(p=>Object.assign({},p));
+  document.querySelectorAll('[data-xp]').forEach(c=>{if(c.checked&&ps[+c.dataset.xp])ps[+c.dataset.xp].paid=true});
+  let keep=ps;if($('xCancel')&&$('xCancel').checked){const c7=pd(d);c7.setDate(c7.getDate()+7);const cut=iso(c7);keep=ps.filter(p=>p.paid||!(p.date>cut))}
+  if(extra)keep.push({date:d,amount:extra,paid:false});
+  const km=$('xKm').value===''?'':+$('xKm').value;
+  const ret={date:d,time:$('xTime').value,km,fuel:$('xFuel').value,ok,damage:ok?'':dmg,extra,note:$('xNote').value.trim(),files:ok?fl:[]};
+  put('rentals',Object.assign({},r,{end:d,payments:keep,returned:ret}));
+  if(!ok)put('logs',{id:uid(),carId:r.carId,type:'damage',date:d,km,cost:'',rentalId:r.id,note:dmg+(extra?'. Χρεώθηκε στον πελάτη '+money(extra):''),files:fl});
+  $('dX').close();XR=null});
+$('rDel').onclick=()=>{if(!sure($('rDel')))return;del('rentals',ED.r.id);$('dR').close()};
+$('fR').addEventListener('submit',e=>{e.preventDefault();
+  const s=$('rS').value,en=$('rE').value,carId=$('rCar').value;
+  if(!s||!en){$('rMsg').textContent='Συμπλήρωσε από πότε έως πότε.';return}
+  if(en<s){$('rMsg').textContent='Η ημερομηνία λήξης είναι πριν την έναρξη.';return}
+  const clash=S.rentals.find(x=>x.carId===carId&&(!ED.r||x.id!==ED.r.id)&&x.start<=en&&x.end>=s);
+  if(clash&&!$('fR').dataset.ok){$('fR').dataset.ok='1';$('rMsg').textContent='Το αυτοκίνητο είναι ήδη νοικιασμένο σε '+cname(clash)+' ('+fd(clash.start)+' έως '+fd(clash.end)+'). Πάτα ξανά Αποθήκευση για να το κρατήσεις.';return}
+  const old=ED.r||{};
+  put('rentals',Object.assign({},old,{id:old.id||uid(),carId,customerId:$('rCust').value,start:s,end:en,payments:readPays(),kmOut:$('rKmOut').value===''?'':+$('rKmOut').value,fuelOut:$('rFuelOut').value,rate:$('rRate').value===''?'':+$('rRate').value,note:$('rNote').value.trim()}));
+  if(view==='imerologio'){const d=pd(s);if(d.getFullYear()!==Y||d.getMonth()!==M){Y=d.getFullYear();M=d.getMonth();render()}}
+  $('dR').close()});
+
+/* ---------- customer ---------- */
+const KF={kName:'name',kPhone:'phone',kEmail:'email',kId:'idNo',kAfm:'afm',kLic:'license',kLicExp:'licExp',kAddr:'address',kNote:'note'};
+function openCust(k){ED.k=k||null;$('kMsg').textContent=$('kUpMsg').textContent='';
+  $('dKt').textContent=k?'Καρτέλα πελάτη':'Νέος πελάτης';
+  Object.entries(KF).forEach(([id,f])=>$(id).value=k?k[f]||'':'');
+  startFiles('k',k?files(k):[],'kFiles');
+  const rs=k?S.rentals.filter(r=>r.customerId===k.id).sort((a,b)=>b.start.localeCompare(a.start)):[];
+  $('kRents').innerHTML=rs.length?`<h3 style="margin-bottom:4px">Ενοικιάσεις</h3>${rs.map(rentItem).join('')}`:'';
+  const b=$('kDel');b.hidden=!k;armDel(b,'Διαγραφή');
+  document.querySelectorAll('[data-up]').forEach(x=>x.hidden=!A);
+  $('dK').showModal();if(!k)$('kName').focus()}
+$('kDel').onclick=()=>{if(S.rentals.some(r=>r.customerId===ED.k.id)){$('kMsg').textContent='Ο πελάτης έχει ενοικιάσεις. Διάγραψε πρώτα αυτές.';return}
+  if(!sure($('kDel')))return;const fl=files(ED.k);FS.k.saved=true;if(A)fl.forEach(f=>A.delete(f.id).catch(()=>{}));del('customers',ED.k.id);$('dK').close()};
+$('fK').addEventListener('submit',e=>{e.preventDefault();
+  if(!$('kName').value.trim()){$('kMsg').textContent='Γράψε το ονοματεπώνυμο.';return}
+  const o=Object.assign({},ED.k||{},{id:(ED.k&&ED.k.id)||uid()});Object.entries(KF).forEach(([id,f])=>o[f]=$(id).value.trim());
+  o.files=commitFiles('k');put('customers',o);$('dK').close();
+  if(onCustSaved){onCustSaved(o.id);onCustSaved=null}});
+$('dK').addEventListener('close',()=>{setTimeout(()=>{onCustSaved=null},0)});
+$('addCust').onclick=()=>openCust(null);
+$('q').addEventListener('input',renderCust);
+
+/* ---------- car log ---------- */
+$('lType').innerHTML=Object.entries(LT).map(([k,v])=>`<option value="${k}">${v}</option>`).join('');
+function rentOptions(carId,val){const rs=S.rentals.filter(r=>r.carId===carId).sort((a,b)=>b.start.localeCompare(a.start));
+  $('lRent').innerHTML='<option value="">Καμία</option>'+rs.map(r=>`<option value="${esc(r.id)}">${esc(cname(r))}, ${fd(r.start)} έως ${fd(r.end)}</option>`).join('');$('lRent').value=val||''}
+function openLog(l,carId){if(!S.cars.length){openCar(null);return}
+  ED.l=l||null;$('lMsg').textContent=$('lUpMsg').textContent='';
+  $('dLt').textContent=l?'Επεξεργασία καταχώρισης':'Νέα καταχώριση';
+  $('lCar').innerHTML=sortedCars().map(c=>`<option value="${esc(c.id)}">${esc(c.plate)}</option>`).join('');
+  $('lCar').value=l?l.carId:carId||selCar||sortedCars()[0].id;
+  $('lType').value=l?l.type:'service';$('lDate').value=l?l.date:today;$('lKm').value=l?l.km||'':'';$('lCost').value=l?l.cost||'':'';$('lNote').value=l?l.note||'':'';
+  rentOptions($('lCar').value,l&&l.rentalId);
+  if(!l){const r=S.rentals.find(x=>x.carId===$('lCar').value&&x.start<=today&&x.end>=today);if(r)$('lRent').value=r.id}
+  startFiles('l',l?files(l):[],'lFiles');
+  const b=$('lDel');b.hidden=!l;armDel(b,'Διαγραφή');
+  document.querySelectorAll('[data-up]').forEach(x=>x.hidden=!A);
+  $('dL').showModal()}
+$('lCar').addEventListener('change',()=>rentOptions($('lCar').value,''));
+$('lDate').addEventListener('change',()=>{const r=S.rentals.find(x=>x.carId===$('lCar').value&&x.start<=$('lDate').value&&x.end>=$('lDate').value);$('lRent').value=r?r.id:''});
+$('lDel').onclick=()=>{if(!sure($('lDel')))return;FS.l.saved=true;if(A)files(ED.l).forEach(f=>A.delete(f.id).catch(()=>{}));del('logs',ED.l.id);$('dL').close()};
+$('fL').addEventListener('submit',e=>{e.preventDefault();
+  if(!$('lDate').value){$('lMsg').textContent='Βάλε ημερομηνία.';return}
+  const o=Object.assign({},ED.l||{},{id:(ED.l&&ED.l.id)||uid(),carId:$('lCar').value,type:$('lType').value,date:$('lDate').value,km:$('lKm').value===''?'':+$('lKm').value,cost:$('lCost').value===''?'':+$('lCost').value,rentalId:$('lRent').value,note:$('lNote').value.trim()});
+  o.files=commitFiles('l');put('logs',o);$('dL').close()});
+
+/* ---------- car ---------- */
+function openCar(c){ED.c=c||null;$('cMsg').textContent='';$('dCt').textContent=c?'Στοιχεία αυτοκινήτου':'Νέο αυτοκίνητο';
+  $('cPlate').value=c?c.plate:'';$('cModel').value=c?c.model||'':'';$('cYear').value=c?c.year||'':'';$('cVin').value=c?c.vin||'':'';$('cNote').value=c?c.note||'':'';$('cKteo').value=c?c.kteoNext||'':'';$('cIns').value=c?c.insExp||'':'';
+  $('cUpMsg').textContent='';$('cExp').value='';startFiles('c',c?files(c):[],'cFiles');document.querySelectorAll('[data-up]').forEach(x=>x.hidden=!A);
+  const b=$('cDel');b.hidden=!c;armDel(b,'Αφαίρεση');$('dC').showModal();if(!c)$('cPlate').focus()}
+$('cDel').onclick=()=>{const id=ED.c.id;if(S.rentals.some(r=>r.carId===id)||S.logs.some(l=>l.carId===id)){$('cMsg').textContent='Το αυτοκίνητο έχει ενοικιάσεις ή ιστορικό και δεν αφαιρείται.';return}
+  if(!sure($('cDel')))return;FS.c.saved=true;if(A)files(ED.c).forEach(f=>A.delete(f.id).catch(()=>{}));del('cars',id);$('dC').close()};
+$('fC').addEventListener('submit',e=>{e.preventDefault();const p=$('cPlate').value.trim().toUpperCase();
+  if(!p){$('cMsg').textContent='Γράψε την πινακίδα.';return}
+  if(S.cars.some(c=>c.plate===p&&(!ED.c||c.id!==ED.c.id))){$('cMsg').textContent='Αυτή η πινακίδα υπάρχει ήδη.';return}
+  const o=Object.assign({},ED.c||{},{id:(ED.c&&ED.c.id)||uid(),plate:p,model:$('cModel').value.trim(),year:$('cYear').value.trim(),vin:$('cVin').value.trim(),note:$('cNote').value.trim()});
+  o.kteoNext=$('cKteo').value;o.insExp=$('cIns').value;o.files=commitFiles('c');
+  const lastExp=k=>o.files.filter(f=>f.kind===k&&f.exp).map(f=>f.exp).sort().pop()||'';
+  if(!o.kteoNext)o.kteoNext=lastExp('ΚΤΕΟ');if(!o.insExp)o.insExp=lastExp('Ασφάλεια');
+  if(!ED.c)selCar=o.id;put('cars',o);$('dC').close()});
+$('addCar').onclick=()=>openCar(null);
+
+/* ---------- navigation ---------- */
+$('bNew').onclick=()=>openRental(null);$('bNew2').onclick=()=>openRental(null);
+$('prev').onclick=()=>{M--;if(M<0){M=11;Y--}render()};
+$('next').onclick=()=>{M++;if(M>11){M=0;Y++}render()};
+$('today').onclick=()=>{Y=new Date().getFullYear();M=new Date().getMonth();render()};
+document.addEventListener('keydown',e=>{if(view!=='imerologio'||document.querySelector('dialog[open]')||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;if(e.key==='ArrowLeft')$('prev').click();if(e.key==='ArrowRight')$('next').click()});
+function route(){const h=location.hash.slice(1);view=['imerologio','autokinita','pelates'].includes(h)?h:'imerologio';render()}
+window.addEventListener('hashchange',route);
+
+/* ---------- start ---------- */
+const OKMSG='Αποθηκεύεται αυτόματα και φαίνεται σε όλες τις συσκευές σου.';
+const SB=window.supabase.createClient(CONFIG.url,CONFIG.key,{auth:{persistSession:true,autoRefreshToken:true}});
+let USER=null,signup=false,recovering=false;
+A={
+  async upload(file){const safe=file.name.replace(/[^\w.\-]+/g,'_').slice(-60);const path=USER.id+'/'+uid()+'_'+safe;
+    const {error}=await SB.storage.from('files').upload(path,file,{contentType:file.type||undefined,upsert:false});if(error)throw error;
+    const {data}=await SB.storage.from('files').createSignedUrl(path,60*60*24*7);URLS[path]=data&&data.signedUrl||'#';
+    return {id:path,url:'',contentType:file.type}},
+  async delete(id){await SB.storage.from('files').remove([id])}
+};
+function allFiles(){const out=[];const add=f=>{if(f&&f.id&&!URLS[f.id])out.push(f.id)};
+  S.cars.forEach(c=>files(c).forEach(add));S.customers.forEach(c=>files(c).forEach(add));S.logs.forEach(l=>files(l).forEach(add));
+  S.rentals.forEach(r=>{if(r.handover)files(r.handover).forEach(add);if(r.returned)files(r.returned).forEach(add)});return out}
+async function signFiles(){const ids=allFiles();for(let i=0;i<ids.length;i+=100){const {data}=await SB.storage.from('files').createSignedUrls(ids.slice(i,i+100),60*60*24*7);(data||[]).forEach(d=>{if(d.signedUrl)URLS[d.path]=d.signedUrl})}render()}
+async function loadAll(){setSync('Φόρτωση…');
+  let rows=[],from=0;while(true){const {data,error}=await SB.from('items').select('id,kind,data').range(from,from+999);if(error){setSync('Δεν φορτώθηκαν τα στοιχεία. Έλεγξε τη σύνδεση στο ίντερνετ.',1);return}rows=rows.concat(data);if(data.length<1000)break;from+=1000}
+  COLS.forEach(k=>S[k]=[]);rows.forEach(r=>{if(S[r.kind])S[r.kind].push(Object.assign({},r.data,{id:r.id}))});
+  setSync(OKMSG);route();signFiles()}
+function showLogin(v){$('login').hidden=!v;document.querySelector('header').hidden=v;document.querySelector('main').hidden=v;document.querySelector('.bnav').hidden=v}
+$('lMode').onclick=()=>{signup=!signup;$('lBtn').textContent=signup?'Δημιουργία λογαριασμού':'Σύνδεση';$('lMode').textContent=signup?'Έχω ήδη λογαριασμό':'Πρώτη φορά; Δημιουργία λογαριασμού';$('lSub').textContent=signup?'Νέος λογαριασμός':'Σύνδεση στον λογαριασμό σου';$('lMsg').textContent='';$('lPass').autocomplete=signup?'new-password':'current-password'};
+$('lForgot').onclick=async()=>{const e=$('lEmail').value.trim();if(!e){$('lMsg').textContent='Γράψε πρώτα το email σου.';return}
+  const {error}=await SB.auth.resetPasswordForEmail(e,{redirectTo:location.origin+location.pathname});$('lMsg').style.color=error?'':'var(--blue)';$('lMsg').textContent=error?'Δεν στάλθηκε. Δοκίμασε ξανά.':'Σου στείλαμε email για νέο κωδικό.'};
+$('fLogin').addEventListener('submit',async e=>{e.preventDefault();
+  if(recovering){const pw=$('lPass').value;if(pw.length<6){$('lMsg').textContent='Τουλάχιστον 6 χαρακτήρες.';return}
+    const {error}=await SB.auth.updateUser({password:pw});if(error){$('lMsg').textContent='Δεν άλλαξε ο κωδικός. Δοκίμασε ξανά.';return}
+    recovering=false;$('lEmail').parentElement.hidden=false;$('lMode').hidden=$('lForgot').hidden=false;$('lBtn').textContent='Σύνδεση';const {data}=await SB.auth.getSession();if(data.session){USER=data.session.user;showLogin(false);loadAll()}return}const em=$('lEmail').value.trim(),pw=$('lPass').value;$('lMsg').style.color='';
+  if(!em||pw.length<6){$('lMsg').textContent='Γράψε email και κωδικό τουλάχιστον 6 χαρακτήρων.';return}
+  $('lBtn').disabled=true;const r=signup?await SB.auth.signUp({email:em,password:pw}):await SB.auth.signInWithPassword({email:em,password:pw});$('lBtn').disabled=false;
+  if(r.error){const m=String(r.error.message||'');$('lMsg').textContent=/Invalid login/i.test(m)?'Λάθος email ή κωδικός.':/not allowed|disabled/i.test(m)?'Η δημιουργία νέων λογαριασμών είναι κλειστή.':/confirm/i.test(m)?'Επιβεβαίωσε πρώτα το email σου από το μήνυμα που σου ήρθε.':'Κάτι πήγε στραβά: '+m;return}
+  if(signup&&!r.data.session){$('lMsg').style.color='var(--blue)';$('lMsg').textContent='Σου στείλαμε email επιβεβαίωσης. Πάτα τον σύνδεσμο και μετά συνδέσου.';}});
+$('bOut').onclick=async()=>{await SB.auth.signOut()};
+SB.auth.onAuthStateChange((ev,session)=>{
+  if(ev==='PASSWORD_RECOVERY'){recovering=true;showLogin(true);$('lSub').textContent='Γράψε νέο κωδικό';$('lBtn').textContent='Αποθήκευση νέου κωδικού';$('lEmail').parentElement.hidden=true;$('lMode').hidden=$('lForgot').hidden=true;return}
+  if(recovering)return;
+  const u=session&&session.user;if(u&&(!USER||USER.id!==u.id)){USER=u;showLogin(false);loadAll()}else if(!u){USER=null;COLS.forEach(k=>S[k]=[]);showLogin(true)}});
+SB.auth.getSession().then(({data})=>{if(!data.session)showLogin(true)});
+window.addEventListener('focus',()=>{if(USER&&document.visibilityState==='visible')loadAll()});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
