@@ -27,7 +27,10 @@ git remote add origin https://github.com/gpapadimitriou-lab/enoikiaseis.git
 git fetch origin
 git reset origin/main
 git branch --set-upstream-to=origin/main main
+git checkout -- icon.svg icon-192.png
 ```
+
+Η τελευταία εντολή χρειάζεται επειδή οι εικόνες που αντιγράφηκαν απομακρυσμένα πήραν μέσα τους μεταδεδομένα προέλευσης. Δείχνουν ίδιες, αλλά το git τις βλέπει αλλαγμένες. Μην τις ανεβάσεις έτσι.
 
 Αν λείπουν τα εργαλεία, βοήθησε τον Γιώργο να εγκαταστήσει Git for Windows και Node.js (LTS). Για το ανέβασμα θα ζητηθεί σύνδεση με τον λογαριασμό GitHub `gpapadimitriou-lab`. Μετά τρέξε `npm install`, `npx playwright install chromium` και `npm test`.
 
