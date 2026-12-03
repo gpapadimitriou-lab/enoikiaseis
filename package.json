@@ -1,0 +1,12 @@
+{
+  "name": "enoikiaseis",
+  "private": true,
+  "description": "Εφαρμογή ενοικιάσεων αυτοκινήτων",
+  "scripts": {
+    "test": "node --test --test-concurrency=1 tests/app.test.js",
+    "start": "npx --yes http-server -p 8080 -c-1 ."
+  },
+  "devDependencies": {
+    "playwright": "^1.49.0"
+  }
+}

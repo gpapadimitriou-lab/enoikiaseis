@@ -540,7 +540,7 @@ section{border:1px solid #999;border-radius:6px;padding:7px 10px;margin-bottom:1
 table{width:100%;border-collapse:collapse}th{text-align:left;font-weight:normal;color:#555;width:44%;padding:2px 6px 2px 0;vertical-align:top}td{padding:2px 0;font-weight:bold}
 .bl{display:inline-block;width:100%;border-bottom:1px solid #aaa;height:1.1em}
 table.p th,table.p td{border-bottom:1px solid #ddd;font-weight:normal;padding:3px 4px;width:auto;color:#111}table.p th{color:#555}
-.terms{font-size:9pt;white-space:pre-wrap;margin:0}.sig.s3{grid-template-columns:1fr 1fr 1fr;gap:28px}.g2{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media (max-width:560px){.g2{grid-template-columns:1fr}}
+.terms{font-size:9pt;white-space:pre-wrap;margin:0}.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.g3 div{display:flex;gap:8px;align-items:baseline}.g3 .bl{flex:1;width:auto}.lb{color:#555}.pl{display:grid;grid-template-columns:repeat(3,1fr);gap:1px 14px;margin-top:6px;font-size:9pt}.pl .lb{grid-column:1/-1}@media (max-width:560px){.g3,.pl{grid-template-columns:1fr}}.sig.s3{grid-template-columns:1fr 1fr 1fr;gap:28px}.g2{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media (max-width:560px){.g2{grid-template-columns:1fr}}
 .dmg{display:grid;grid-template-columns:1fr 1fr;gap:14px}.dmg figure{margin:0;text-align:center}.dmg svg{width:100%;height:auto;max-height:150px}.dmg figcaption{font-size:9pt;font-weight:bold;margin-top:2px}.dmg small{display:block;font-size:8.5pt;color:#444;margin-top:6px}.leg{font-size:8.5pt;color:#444;margin:6px 0 0}
 .sig{display:grid;grid-template-columns:1fr 1fr;gap:40px;margin-top:34px;text-align:center}@media print{body{padding:0;font-size:9.5pt;line-height:1.3}h1{font-size:14pt}p.s{margin-bottom:8px}section{margin-bottom:6px;padding:5px 9px}th,td{padding:1px 0}.dmg svg{max-height:120px}.terms{font-size:8.5pt;columns:2;column-gap:18px}.leg{margin-top:3px}.sig{margin-top:16px}}.sig div{border-top:1px solid #111;padding-top:4px}
 </style></head><body>
@@ -550,8 +550,8 @@ table.p th,table.p td{border-bottom:1px solid #ddd;font-weight:normal;padding:3p
 <div class="g"><section><h2>ΟΧΗΜΑ</h2><table>${row('Πινακίδα',c.plate)}${row('Μάρκα και μοντέλο',c.model)}${row('Έτος',c.year)}${row('Αρ. πλαισίου',c.vin)}</table></section>
 <section><h2>ΔΙΑΡΚΕΙΑ ΚΑΙ ΠΑΡΑΔΟΣΗ</h2><table>${row('Παραλαβή',fdy(r.start)+(h.time?' '+h.time:''))}${row('Επιστροφή',fdy(r.end))}${row('Ημέρες χρέωσης',String(d))}${row('Χιλιόμετρα παράδοσης',h.km||r.kmOut?(+(h.km||r.kmOut)).toLocaleString('el-GR'):'')}${row('Καύσιμο παράδοσης',h.fuel||r.fuelOut||'')}${row('Υπάρχουσες φθορές',h.damage||(r.handover?'Καμία':''))}</table></section></div>
 <section><h2>ΠΡΟΣΘΕΤΟΣ ΟΔΗΓΟΣ</h2><div class="g2"><table>${row('Ονοματεπώνυμο',d2.name)}${row('Αρ. ταυτότητας',d2.idNo)}${row('Τηλέφωνο',d2.phone)}</table><table>${row('Δίπλωμα οδήγησης',d2.license)}${row('Λήξη διπλώματος',d2.licExp?fdy(d2.licExp):'')}</table></div></section>
-<section><h2>ΜΙΣΘΩΜΑ</h2><table>${row('Τιμή ανά ημέρα',r.rate?money(r.rate):'')}${row('Συνολικό μίσθωμα',tot?money(tot):'')}${row('Εγγύηση','')}</table>
-${ps.length>1?`<table class="p" style="margin-top:6px"><tr><th>Δόση</th><th>Ημερομηνία</th><th>Ποσό</th><th>Κατάσταση</th></tr>${ps.map((p,i)=>`<tr><td>${i+1}</td><td>${esc(p.date?fdy(p.date):'')}</td><td>${esc(money(p.amount))}</td><td>${p.paid?'Εξοφλήθηκε':'Εκκρεμεί'}</td></tr>`).join('')}</table>`:''}</section>
+<section><h2>ΜΙΣΘΩΜΑ</h2><div class="g3">${[['Τιμή ανά ημέρα',r.rate?money(r.rate):''],['Συνολικό μίσθωμα',tot?money(tot):''],['Εγγύηση','']].map(([l,v])=>`<div><span class="lb">${esc(l)}</span>${v?`<b>${esc(v)}</b>`:'<span class="bl"></span>'}</div>`).join('')}</div>
+${ps.length>1?`<div class="pl"><span class="lb">Δόσεις</span>${ps.map((p,i)=>`<span>${i+1}. ${esc(p.date?fdy(p.date):'')}: <b>${esc(money(p.amount))}</b>${p.paid?' (εξοφλήθηκε)':''}</span>`).join('')}</div>`:''}</section>
 <section><h2>ΣΗΜΕΙΩΣΗ ΖΗΜΙΩΝ</h2><div class="dmg"><figure>${carSVG()}<figcaption>Κατά την παράδοση</figcaption><small>Μονογραφές: εκμισθωτής ______ μισθωτής ______</small></figure><figure>${carSVG()}<figcaption>Κατά την επιστροφή</figcaption><small>Μονογραφές: εκμισθωτής ______ μισθωτής ______</small></figure></div><p class="leg">Σημείωσε πάνω στο σχέδιο το σημείο της ζημιάς: Χ για γρατζουνιά, Ο για βαθούλωμα, Σ για σπάσιμο ή ράγισμα.</p></section>
 <section><h2>ΟΡΟΙ</h2><p class="terms">${esc(b.terms||DEF_TERMS)}</p></section>
 <p>${d2.name?'Ο μισθωτής και ο πρόσθετος οδηγός δηλώνουν ότι το όχημα παραδόθηκε στην κατάσταση που περιγράφεται παραπάνω και αποδέχονται τους όρους.':'Ο μισθωτής δηλώνει ότι παρέλαβε το όχημα στην κατάσταση που περιγράφεται παραπάνω και αποδέχεται τους όρους.'}</p>
@@ -585,8 +585,13 @@ const tFile=()=>{const c=carOf(TR.carId)||{};return 'Enoikiastirio_'+fname(c.pla
 function printDoc(html){let pa=document.getElementById('printArea');
   if(!pa){pa=document.createElement('div');pa.id='printArea';document.body.appendChild(pa);pa.attachShadow({mode:'open'});
     const st=document.createElement('style');st.textContent='#printArea{display:none}@media print{body>*:not(#printArea){display:none!important}#printArea{display:block!important}@page{size:A4;margin:9mm 10mm}html,body{background:#fff!important;margin:0!important;padding:0!important}}';document.head.appendChild(st)}
-  const css=html.match(/<style>([\s\S]*?)<\/style>/)[1].replace(/@page\{[^}]*\}/,'').replace(/\bbody\{/g,':host{');
-  pa.shadowRoot.innerHTML='<style>'+css+'</style>'+html.match(/<body>([\s\S]*)<\/body>/)[1];
+  const css=html.match(/<style>([\s\S]*?)<\/style>/)[1].replace(/@page\{[^}]*\}/,'').replace(/\bbody\{/g,':host{'),body=html.match(/<body>([\s\S]*)<\/body>/)[1];
+  /* μέτρηση με τους κανόνες εκτύπωσης σε πλάτος Α4: αν δεν χωράει σε μία σελίδα, μικραίνει λίγο */
+  const ms=document.createElement('div');ms.style.cssText='position:fixed;left:-10000px;top:0;width:190mm;visibility:hidden';document.body.appendChild(ms);
+  ms.attachShadow({mode:'open'}).innerHTML='<style>'+css.replace(/@media \(max-width:560px\)\{(?:[^{}]*\{[^}]*\})*\}/g,'').replace(/@media print\{([\s\S]*?\})\}/,'$1')+'</style>'+body;
+  const h=ms.getBoundingClientRect().height,avail=279*96/25.4-8;ms.remove();
+  const z=h>avail?Math.floor(avail/h*100)/100:1;
+  pa.shadowRoot.innerHTML='<style>'+css+(z<1?':host{zoom:'+z+'}':'')+'</style>'+body;
   window.print()}
 $('tPrint').onclick=()=>{if(!TR)return;tKeep();const m=$('tMsg');m.style.color='';m.textContent='';
   try{printDoc(contractHTML(TR,tBiz()))}catch(e){m.textContent='Η εκτύπωση δεν άνοιξε εδώ. Πάτα «Κατέβασμα», άνοιξε το αρχείο και τύπωσέ το από εκεί.'}};
