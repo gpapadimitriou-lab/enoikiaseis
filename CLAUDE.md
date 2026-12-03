@@ -18,6 +18,19 @@
 * Το `config.js` έχει τη δημόσια διεύθυνση και το δημόσιο κλειδί του Supabase. Είναι φτιαγμένα για να είναι δημόσια, η προστασία γίνεται από το RLS.
 * Το `setup.sql` έχει το σχήμα της βάσης, για αναφορά.
 
+## Πρώτη φορά σε αυτόν τον υπολογιστή
+Αν ο φάκελος δεν έχει ακόμα `.git` (στήθηκε με αντιγραφή αρχείων), σύνδεσέ τον με το GitHub. Τα αρχεία είναι ήδη ίδια με το `main`, οπότε μετά το `git status` πρέπει να βγει καθαρό:
+
+```
+git init -b main
+git remote add origin https://github.com/gpapadimitriou-lab/enoikiaseis.git
+git fetch origin
+git reset origin/main
+git branch --set-upstream-to=origin/main main
+```
+
+Αν λείπουν τα εργαλεία, βοήθησε τον Γιώργο να εγκαταστήσει Git for Windows και Node.js (LTS). Για το ανέβασμα θα ζητηθεί σύνδεση με τον λογαριασμό GitHub `gpapadimitriou-lab`. Μετά τρέξε `npm install`, `npx playwright install chromium` και `npm test`.
+
 ## Αρχεία
 * `index.html`: η σελίδα και τα παράθυρα διαλόγου.
 * `app.js`: όλη η λογική (περίπου 95 KB, ένα μπλοκ). Τα κομμάτια που προστέθηκαν τελευταία (ενοικιαστήριο, Excel, σταθερά έξοδα, πρόσθετος οδηγός) είναι πριν από το σχόλιο `/* ---------- navigation ---------- */`.
